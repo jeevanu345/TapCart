@@ -1,8 +1,160 @@
 # TapCart
 
-**Tap. Shop. Go.** Transactional NFC shopping and store operations, implemented in **Node.js, React and TypeScript**. Vite builds the client; Express runs the API; PostgreSQL owns inventory and transactions. No Next.js.
+Shoppers tap an NFC tag to reserve the exact item in their hand and check out on their phone. Store teams track stock, confirm payments and manage returns from one workspace.
 
-The supplied [research manuscript](nfc.tex) drives the per-unit reservation protocol. Read [PRODUCT.md](PRODUCT.md), [DESIGN.md](DESIGN.md), the [research audit](docs/research-audit.md), [UI audit](docs/ui-audit.md), [architecture](docs/architecture.md) and [migration guide](docs/legacy-migration.md) for the design, defects replaced, evidence and limits.
+[Run locally](#start-locally) · [Screenshots](#screenshots) · [Architecture](docs/architecture.md) · [Protocol tests](research/evidence/README.md) · [Deployment](#production-deployment)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
+  <img alt="TapCart store overview with a desk payment waiting, 14 days of revenue and a breakdown of available, reserved and sold stock" src="docs/screenshots/overview-light.png" width="100%">
+</picture>
+
+## Screenshots
+
+### From tap to receipt
+
+A shopper reserves apples and coffee at Greenfield Market. A 10% coupon brings the total from ₹638 to ₹574.20. After staff confirm payment, the receipt shows the completed sale.
+
+<p align="center">
+  <a href="docs/screenshots/item.png"><img src="docs/screenshots/item.png" alt="Available Royal Gala Apples with a unique unit code and reservation button" width="32%"></a>
+  <a href="docs/screenshots/checkout.png"><img src="docs/screenshots/checkout.png" alt="Checkout for apples and coffee with the FRESH10 discount applied" width="32%"></a>
+  <a href="docs/screenshots/receipt.png"><img src="docs/screenshots/receipt.png" alt="Completed receipt for ₹574.20 with payment timeline and printable invoice" width="32%"></a>
+</p>
+
+Expand a workflow or open an image at full resolution. All screenshots use demo data.
+
+<details>
+<summary><strong>Storefront, catalog and checkout recovery</strong></summary>
+
+#### Storefront
+
+![TapCart homepage with a tagged jacket and an interactive checkout demo](docs/screenshots/home.png)
+
+#### In-store catalog
+
+![Shopper catalog with product availability, individual hold timers and a store basket](docs/screenshots/catalog.png)
+
+#### Resume a payment
+
+The basket keeps an order awaiting payment separate from new reservations. Reopening the order preserves its original payment deadline.
+
+<p align="center">
+  <a href="docs/screenshots/basket.png"><img src="docs/screenshots/basket.png" alt="Two tagged units held in the same basket with individual countdowns" width="32%"></a>
+  <a href="docs/screenshots/pending.png"><img src="docs/screenshots/pending.png" alt="Pending order showing the desk payment deadline and discounted prices" width="32%"></a>
+  <a href="docs/screenshots/resume.png"><img src="docs/screenshots/resume.png" alt="The protected order and its Resume order button after a reload" width="32%"></a>
+</p>
+
+</details>
+
+<details>
+<summary><strong>Inventory and NFC tags</strong></summary>
+
+#### Inventory
+
+![Inventory showing available and reserved counts, low stock alerts and product actions](docs/screenshots/inventory.png)
+
+#### Tag studio
+
+Each physical unit has its own link. Staff can select a batch for QR labels or export a manifest for an NFC encoder.
+
+![Selected coffee units with distinct staff codes and NFC links](docs/screenshots/tag-studio.png)
+
+#### Write and verify a tag
+
+![Encoder steps for preparing a tag and reading it back, including the compatible phone requirement](docs/screenshots/nfc.png)
+
+</details>
+
+<details>
+<summary><strong>Desk payments, orders and reconciliation</strong></summary>
+
+#### Desk
+
+![Staff payment queue and lookup of the reserved apple unit by staff code](docs/screenshots/desk.png)
+
+#### Orders
+
+![Order history with the pending desk order, completed sales and revenue](docs/screenshots/orders.png)
+
+#### Confirm payment
+
+![Staff review of the payment deadline, tagged items and amount received](docs/screenshots/verify.png)
+
+#### Reconciliation
+
+![Reconciliation view comparing order totals, provider attempts and refund balances](docs/screenshots/reconciliation.png)
+
+</details>
+
+<details>
+<summary><strong>Suppliers, purchasing and coupons</strong></summary>
+
+#### Supplier directory
+
+![Four demo suppliers with delivery lead times and active status](docs/screenshots/suppliers.png)
+
+#### Purchasing
+
+![An invoice draft awaiting review and four open purchase orders ready for receiving](docs/screenshots/purchasing.png)
+
+#### Coupons
+
+![Store promotions with minimum spend, redemption limits and active status](docs/screenshots/coupons.png)
+
+</details>
+
+<details>
+<summary><strong>Sales reports, replenishment and store assistant</strong></summary>
+
+#### Sales reports
+
+![Dark theme sales report with daily revenue, category totals and best-selling products](docs/screenshots/reports.png)
+
+#### Replenishment
+
+![Product forecasts comparing available stock, incoming units and expected demand](docs/screenshots/forecast.png)
+
+#### Store assistant
+
+![Store assistant answering a restocking question with stock counts and demand estimates](docs/screenshots/assistant.png)
+
+</details>
+
+<details>
+<summary><strong>Mobile store workspace</strong></summary>
+
+<p align="center">
+  <a href="docs/screenshots/store-mobile.png"><img src="docs/screenshots/store-mobile.png" alt="Mobile overview with revenue, orders and held stock" width="32%"></a>
+  <a href="docs/screenshots/inventory-mobile.png"><img src="docs/screenshots/inventory-mobile.png" alt="Mobile inventory with product search, filters and stock controls" width="32%"></a>
+  <a href="docs/screenshots/reports-mobile.png"><img src="docs/screenshots/reports-mobile.png" alt="Mobile sales metrics and daily revenue chart" width="32%"></a>
+</p>
+
+</details>
+
+<details>
+<summary><strong>Store approvals, security and activity</strong></summary>
+
+#### Store approvals
+
+![Administrator reviewing an approved store and a pending registration](docs/screenshots/admin.png)
+
+#### Account security
+
+![Email verification, authenticator enrollment and delivery status for a demo account](docs/screenshots/security.png)
+
+#### Activity
+
+![Store activity showing the sequence from a reservation through payment to a sale](docs/screenshots/activity.png)
+
+</details>
+
+## Project guide
+
+TapCart uses React and TypeScript with Vite, a Node.js and Express API, and PostgreSQL for inventory and payment transactions.
+
+- [Product](PRODUCT.md) · [Design](DESIGN.md) · [UI audit](docs/ui-audit.md)
+- [Research manuscript](nfc.tex) · [Research audit](docs/research-audit.md) · [Verification record](docs/verification.md)
+- [Architecture](docs/architecture.md) · [Migration guide](docs/legacy-migration.md)
 
 ## What works
 
