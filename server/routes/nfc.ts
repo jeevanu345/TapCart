@@ -191,7 +191,6 @@ export function registerNfcRoutes(app: Express, db: Database, options: NfcOption
           409,
           "An authenticated tag is already registered for this physical unit.",
         );
-      // No upsert: resetting a live counter would reopen captured links. Replacement is an audited hardware operation outside this API.
       await client.query(
         "INSERT INTO nfc_tag(unit_id,store_id,uid,scheme,encrypted_key) VALUES($1,$2,$3,$4,$5)",
         [unit.id, unit.store_id, input.uid, input.profile, encrypted],

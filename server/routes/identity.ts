@@ -124,7 +124,6 @@ export function registerIdentityRoutes(app: Express, db: Database, options: AppO
     });
   });
   app.post("/api/auth/logout", requireAuth, async (req, res) => {
-    // Expire the session without deleting reservation/order history referenced by foreign keys.
     await db.query("UPDATE session SET expires_at=now() WHERE id=$1", [req.auth!.sessionId]);
     res.clearCookie(sessionCookie, { ...cookieOptions(options.production), maxAge: undefined });
     res.json({ ok: true });

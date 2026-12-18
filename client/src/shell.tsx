@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity as ActivityIcon,
   ArrowUpRight,
   BarChart3,
   Bell,
-  ChevronsLeft,
-  ChevronsRight,
   CircleHelp,
   CornerDownLeft,
   LayoutDashboard,
@@ -19,7 +17,15 @@ import {
   Settings as SettingsIcon,
   ShoppingBag,
   ShoppingCart,
-  Sparkles,
+  ChartSpline,
+  ReceiptText,
+  TicketPercent,
+  Truck,
+  ShieldCheck,
+  Store,
+  Building2,
+  ChevronRight,
+  PanelLeft,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -34,7 +40,7 @@ import {
   type Order,
   type Product,
 } from "./api";
-import { useAuth } from "./App";
+import { StoreContext, useAuth } from "./App";
 import { Logo, Modal, ThemeToggle, useNotify, usePopover } from "./ui";
 interface NavItem {
   to: string;
@@ -43,32 +49,32 @@ interface NavItem {
 }
 const storeNav: { label: string; items: NavItem[] }[] = [
   {
-    label: "Run",
+    label: "Sales",
     items: [
       { to: "/store/overview", label: "Overview", icon: LayoutDashboard },
       { to: "/store/desk", label: "Desk", icon: MonitorCheck },
       { to: "/store/orders", label: "Orders", icon: ShoppingBag },
-      { to: "/store/reconciliation", label: "Reconciliation", icon: MonitorCheck },
+      { to: "/store/reconciliation", label: "Reconciliation", icon: ReceiptText },
     ],
   },
   {
-    label: "Stock",
+    label: "Stock & supply",
     items: [
       { to: "/store/inventory", label: "Inventory", icon: Package },
       { to: "/store/tags", label: "Tag studio", icon: Radio },
-      { to: "/store/suppliers", label: "Suppliers", icon: Users },
+      { to: "/store/suppliers", label: "Suppliers", icon: Truck },
       { to: "/store/purchases", label: "Purchasing", icon: ShoppingCart },
-      { to: "/store/coupons", label: "Coupons", icon: ShoppingBag },
+      { to: "/store/coupons", label: "Coupons", icon: TicketPercent },
     ],
   },
   {
-    label: "Understand",
+    label: "Insights & access",
     items: [
       { to: "/store/reports", label: "Reports", icon: BarChart3 },
       { to: "/store/customers", label: "Customers", icon: Users },
 
-      { to: "/store/intelligence/lab", label: "Intelligence lab", icon: Search },
-      { to: "/store/security", label: "Security & delivery", icon: SettingsIcon },
+      { to: "/store/intelligence/lab", label: "Intelligence lab", icon: ChartSpline },
+      { to: "/store/security", label: "Security & delivery", icon: ShieldCheck },
       { to: "/store/activity", label: "Activity", icon: ActivityIcon },
     ],
   },
@@ -77,11 +83,11 @@ const adminNav: { label: string; items: NavItem[] }[] = [
   {
     label: "Platform",
     items: [
-      { to: "/admin", label: "Stores", icon: LayoutDashboard },
+      { to: "/admin", label: "Stores", icon: Store },
       { to: "/admin/users", label: "Accounts", icon: Users },
       { to: "/admin/activity", label: "Activity", icon: ActivityIcon },
-      { to: "/admin/security", label: "Security & delivery", icon: SettingsIcon },
-      { to: "/admin/intelligence", label: "Intelligence lab", icon: Sparkles },
+      { to: "/admin/security", label: "Security & delivery", icon: ShieldCheck },
+      { to: "/admin/intelligence", label: "Intelligence lab", icon: ChartSpline },
     ],
   },
 ];
@@ -101,6 +107,7 @@ export function Shell({ admin = false }: { admin?: boolean }) {
   const [help, setHelp] = useState(false);
   const [palette, setPalette] = useState(false);
   const [collapsed, setCollapsed] = useState(() => stored("tapcart.sidebar") === "collapsed");
+  const store = useContext(StoreContext);
   const groups = admin ? adminNav : storeNav;
   const flat = groups.flatMap((group) => group.items);
   const settingsPath = admin ? "/admin/settings" : "/store/settings";
@@ -122,7 +129,7 @@ export function Shell({ admin = false }: { admin?: boolean }) {
     try {
       localStorage.setItem("tapcart.sidebar", collapsed ? "open" : "collapsed");
     } catch {
-      // Preference only lasts for this page when storage is blocked.
+      return;
     }
   }
   async function logout() {
@@ -201,16 +208,7 @@ export function Shell({ admin = false }: { admin?: boolean }) {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <aside className="sidebar">
-        {nav(collapsed)}
-        <button
-          className="collapse-toggle icon-button"
-          onClick={collapse}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {collapsed ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
-        </button>
-      </aside>
+      <aside className="sidebar">{nav(collapsed)}</aside>
       {open && (
         <Modal title="Navigation" onClose={() => setOpen(false)} className="drawer">
           <div className="mobile-nav">{nav(false)}</div>
@@ -225,15 +223,31 @@ export function Shell({ admin = false }: { admin?: boolean }) {
           >
             <Menu size={19} />
           </button>
+          <button
+            className="collapse-toggle icon-button"
+            onClick={collapse}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <PanelLeft size={18} />
+          </button>
+          <span className="crumb">
+            {admin ? <Building2 size={16} /> : <Store size={16} />}
+            <span>{admin ? "Platform" : store?.name || "Store"}</span>
+            <ChevronRight size={14} />
+          </span>
           <strong className="topbar-title">
             {flat.find((link) => location.pathname.startsWith(link.to) && link.to !== "/admin")
               ?.label ||
               (location.pathname.endsWith("settings") ? "Settings" : admin ? "Stores" : "Overview")}
           </strong>
           <div className="topbar-right">
-            <button className="palette-trigger" onClick={() => setPalette(true)}>
+            <button
+              className="palette-trigger"
+              aria-keyshortcuts="Meta+k Control+k"
+              onClick={() => setPalette(true)}
+            >
               <Search size={14} />
-              <span>Search or jump to</span>
+              <span>Search workspace</span>
               <kbd>⌘K</kbd>
             </button>
             <NotificationBell />
@@ -447,7 +461,7 @@ function CommandPalette({
       <Dialog.Portal>
         <Dialog.Overlay className="palette-overlay" />
         <Dialog.Content className="palette" aria-describedby={undefined}>
-          <Dialog.Title className="sr-only">Search or jump to</Dialog.Title>
+          <Dialog.Title className="sr-only">Search workspace</Dialog.Title>
           <div className="palette-input">
             <Search size={16} />
             <input

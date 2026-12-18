@@ -1,7 +1,7 @@
 import { logger } from "./logger.js";
 import { createHash } from "node:crypto";
 import { v7 as uuid } from "uuid";
-import type { PoolClient } from "pg";
+import type { PoolClient, QueryResultRow } from "pg";
 import type { Database } from "./db.js";
 import { json } from "./db.js";
 import type { Auth, Order } from "./types.js";
@@ -177,30 +177,40 @@ export async function release(
   return { status: 200, body: json(row) };
 }
 export interface CheckoutInput {
-  items: { unitId: string; reservationId: string; version: number }[];
+  items: { unitId: string; reservationId: string; version: number; expectedPriceCents?: number }[];
   method: "DESK" | "DEVELOPMENT" | "CARD";
   couponCode?: string;
+  expectedTotalCents?: number;
 }
 export async function getOrder(client: Pick<Database, "query">, id: string): Promise<Order> {
-  const row = (
-    await client.query(
-      `SELECT o.*,u.name AS customer_name,s.name AS store_name FROM customer_order o JOIN app_user u ON u.id=o.user_id JOIN store s ON s.id=o.store_id WHERE o.id=$1`,
-      [id],
-    )
-  ).rows[0];
-  if (!row) throw new ApiError(404, "Order not found.");
-  const items = (
-    await client.query(
-      "SELECT unit_id,product_id,name,sku,price_cents,list_price_cents,discount_cents,reservation_id,protected_version,sale_epoch,returned_at FROM order_unit WHERE order_id=$1 ORDER BY name,unit_id",
-      [id],
-    )
-  ).rows;
-  return {
+  const [order] = await getOrders(client, [id]);
+  if (!order) throw new ApiError(404, "Order not found.");
+  return order;
+}
+export async function getOrders(client: Pick<Database, "query">, ids: string[]): Promise<Order[]> {
+  if (!ids.length) return [];
+  const { rows } = await client.query(
+    `SELECT o.*,a.name AS customer_name,s.name AS store_name,lines.*
+    FROM unnest($1::uuid[]) WITH ORDINALITY AS requested(id,position)
+    JOIN customer_order o ON o.id=requested.id JOIN app_user a ON a.id=o.user_id JOIN store s ON s.id=o.store_id
+    CROSS JOIN LATERAL (
+      SELECT json_agg(i ORDER BY i.name,i.unit_id) AS items,
+        CASE WHEN count(u.id)=count(*) THEN min(u.checkout_protected_until) END AS protected_until
+      FROM order_unit i LEFT JOIN inventory_unit u ON u.id=i.unit_id AND u.status='RESERVED'
+       AND u.owner_session_id=o.owner_session_id AND u.checkout_order_id=i.order_id AND u.reservation_id=i.reservation_id
+       AND u.version=i.protected_version AND u.sale_epoch=i.sale_epoch AND u.checkout_protected_until>clock_timestamp()
+      WHERE i.order_id=o.id
+    ) lines ORDER BY requested.position`,
+    [ids],
+  );
+  return rows.map((row) => ({
     id: row.id,
     userId: row.user_id,
     storeId: row.store_id,
     status: row.status,
     paymentMethod: row.payment_method,
+    checkoutProtectedUntil:
+      row.status === "PAYMENT_PENDING" ? (row.protected_until?.toISOString() ?? null) : null,
     totalCents: row.total_cents,
     subtotalCents: row.subtotal_cents ?? row.total_cents,
     discountCents: row.discount_cents,
@@ -213,7 +223,7 @@ export async function getOrder(client: Pick<Database, "query">, id: string): Pro
     refundDueCents: row.refund_due_cents,
     refundedCents: row.refunded_cents,
     failureReason: row.failure_reason,
-    items: items.map((item) => ({
+    items: (row.items || []).map((item: QueryResultRow) => ({
       unitId: item.unit_id,
       productId: item.product_id,
       name: item.name,
@@ -224,9 +234,9 @@ export async function getOrder(client: Pick<Database, "query">, id: string): Pro
       reservationId: item.reservation_id,
       protectedVersion: Number(item.protected_version),
       saleEpoch: item.sale_epoch,
-      returnedAt: item.returned_at?.toISOString() || null,
+      returnedAt: item.returned_at ? new Date(item.returned_at).toISOString() : null,
     })),
-  };
+  }));
 }
 export async function checkout(
   client: PoolClient,
@@ -238,7 +248,7 @@ export async function checkout(
     throw new ApiError(400, "Each physical unit can appear only once.");
   const rows = (
     await client.query(
-      `${unitSelect} JOIN store s ON s.id=u.store_id WHERE u.id=ANY($1::uuid[]) AND p.active AND s.status='APPROVED'`,
+      `${unitSelect} JOIN store s ON s.id=u.store_id WHERE u.id=ANY($1::uuid[]) AND p.active AND s.status='APPROVED' ORDER BY p.id,u.id FOR SHARE OF p`,
       [items.map((item) => item.unitId)],
     )
   ).rows;
@@ -248,6 +258,19 @@ export async function checkout(
   const id = uuid(),
     pricing = await preparePricing(client, auth, rows, input.couponCode),
     total = pricing.totalCents;
+  if (
+    (input.expectedTotalCents !== undefined && input.expectedTotalCents !== total) ||
+    items.some(
+      (item) =>
+        item.expectedPriceCents !== undefined &&
+        item.expectedPriceCents !== rows.find((row) => row.id === item.unitId)?.price_cents,
+    )
+  )
+    throw new ApiError(
+      409,
+      "A price changed. Review your basket and apply your coupon again.",
+      "PRICE_CHANGED",
+    );
   if (input.method === "CARD" && total === 0)
     throw new ApiError(400, "Use desk checkout for a zero-value order.");
   if (!Number.isSafeInteger(total) || total > 2_147_483_647)
@@ -359,6 +382,30 @@ async function finalize(client: PoolClient, orderId: string): Promise<void> {
     totalCents: order.total_cents,
   });
 }
+export async function confirmDeskPayment(
+  client: PoolClient,
+  orderId: string,
+): Promise<MutationResult> {
+  const order = (
+    await client.query("SELECT status,payment_method FROM customer_order WHERE id=$1 FOR UPDATE", [
+      orderId,
+    ])
+  ).rows[0];
+  if (!order || order.payment_method !== "DESK")
+    throw conflict("Only desk payments can be confirmed here.");
+  if (order.status === "COMPLETED") return { status: 200, body: await getOrder(client, orderId) };
+  if (order.status !== "PAYMENT_PENDING")
+    throw conflict("The order is no longer awaiting payment.");
+  await client.query(
+    "SELECT u.id FROM inventory_unit u JOIN order_unit i ON i.unit_id=u.id WHERE i.order_id=$1 ORDER BY u.id FOR UPDATE OF u",
+    [orderId],
+  );
+  if (!(await getOrder(client, orderId)).checkoutProtectedUntil)
+    throw conflict(
+      "Checkout protection ended. No payment was recorded. Return any cash collected and ask the shopper to check out again.",
+    );
+  return recordPayment(client, orderId, `cash:${orderId}`, "SUCCEEDED", "DESK");
+}
 export async function recordPayment(
   client: PoolClient,
   orderId: string,
@@ -394,10 +441,9 @@ export async function recordPayment(
       "UPDATE customer_order SET status='PAYMENT_FAILED',failure_reason='Payment was declined or cancelled.' WHERE id=$1",
       [orderId],
     );
-    // Release only the exact order binding/version. A stale failure cannot free a newer checkout.
     await client.query(
       `UPDATE inventory_unit u SET status='AVAILABLE',reservation_id=NULL,owner_session_id=NULL,reserved_until=NULL,checkout_order_id=NULL,checkout_protected_until=NULL,version=u.version+1
-   FROM order_unit i WHERE i.order_id=$1 AND u.id=i.unit_id AND u.status='RESERVED' AND u.reservation_id=i.reservation_id AND u.owner_session_id=$2 AND u.checkout_order_id=$1 AND u.version=i.protected_version`,
+   FROM order_unit i WHERE i.order_id=$1 AND u.id=i.unit_id AND u.status='RESERVED' AND u.reservation_id=i.reservation_id AND u.owner_session_id=$2 AND u.checkout_order_id=$1 AND u.version=i.protected_version AND u.sale_epoch=i.sale_epoch`,
       [orderId, order.owner_session_id],
     );
     await event(client, "PaymentFailed", orderId, {});
@@ -467,18 +513,15 @@ export async function expireReservations(db: Database, batch = 200): Promise<num
   });
 }
 export async function reconcilePayments(db: Database): Promise<void> {
-  // A persisted PAID order is retried; payment is never charged a second time.
   const rows = (
     await db.query("SELECT id FROM customer_order WHERE status='PAID' ORDER BY paid_at LIMIT 100")
   ).rows;
   for (const row of rows) await db.transaction((client) => finalize(client, row.id));
   await db.query(`UPDATE customer_order o SET status='PAYMENT_FAILED',failure_reason='Checkout protection expired before payment confirmation.'
-  WHERE o.status='PAYMENT_PENDING' AND o.created_at<now()-interval '1 day'
+  WHERE o.status='PAYMENT_PENDING' AND (o.payment_method='DESK' OR o.created_at<now()-interval '1 day')
   AND NOT EXISTS(SELECT 1 FROM inventory_unit u WHERE u.checkout_order_id=o.id AND u.checkout_protected_until>now())`);
 }
 export async function publishOutbox(db: Database): Promise<number> {
-  // Delivery commits to a durable journal with event-ID deduplication. External adapters
-  // can consume this journal without placing network I/O inside inventory transactions.
   return db.transaction(async (client) => {
     const rows = (
       await client.query(

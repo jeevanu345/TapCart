@@ -66,6 +66,7 @@ export interface OrderItem {
   returnedAt: string | null;
 }
 export interface Order {
+  checkoutProtectedUntil: string | null;
   id: string;
   userId: string;
   storeId: string;

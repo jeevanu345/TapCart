@@ -1,4 +1,3 @@
--- SaaS workspace: subscription plan (limits, not billing), settings, team seats and invitations.
 ALTER TABLE store
   ADD COLUMN plan text NOT NULL DEFAULT 'STARTER' CHECK (plan IN ('STARTER','GROWTH','SCALE')),
   ADD COLUMN plan_requested text CHECK (plan_requested IN ('STARTER','GROWTH','SCALE')),

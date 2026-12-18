@@ -32,7 +32,6 @@ async function issueToken(
       ])
     ).rows[0];
     if (!user || (purpose === "VERIFY_EMAIL" && user.email_verified_at)) return;
-    // Bound mail flooding per account without changing public responses.
     if (
       (
         await client.query(
@@ -69,7 +68,6 @@ export const enqueueVerification = (db: Database, userId: string, origin: string
 export async function requestPasswordReset(db: Database, email: string, origin: string) {
   const user = (await db.query("SELECT id FROM app_user WHERE email=$1", [email])).rows[0];
   if (user) await issueToken(db, user.id, origin, "RESET_PASSWORD");
-  // Response shape and minimum work do not expose account existence.
   await hashPassword(opaque());
 }
 export async function consumeAccountToken(db: Database, token: string, password?: string) {
@@ -84,7 +82,6 @@ export async function consumeAccountToken(db: Database, token: string, password?
     ).rows[0];
     if (!row) return false;
     await client.query("SELECT id FROM app_user WHERE id=$1 FOR UPDATE", [row.user_id]);
-    // Lock/recheck permits simultaneous reset and token issuance without stale authority.
     const claimed = await client.query(
       "UPDATE account_token SET used_at=now() WHERE token_hash=$1 AND used_at IS NULL AND expires_at>now() RETURNING id",
       [tokenHash(token)],
@@ -231,7 +228,6 @@ export async function completeMfaLogin(
   onVerified?: (client: PoolClient, userId: string) => Promise<void>,
 ) {
   const result = await db.transaction(async (client) => {
-    // MFA row is the shared lock for challenge attempts, enrollment and code reuse.
     const candidate = (
       await client.query("SELECT user_id FROM mfa_challenge WHERE token_hash=$1", [
         tokenHash(challengeToken),

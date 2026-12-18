@@ -170,6 +170,40 @@ integration("Stripe identity and durable retries with PostgreSQL", () => {
       url: "https://checkout.stripe.com/c/pay/test",
     } as Stripe.Checkout.Session;
   }
+  it("keeps a new hosted session inside the protected inventory window", async () => {
+    const { orderId, unit } = await fixture();
+    const create = vi
+      .spyOn(client.checkout.sessions, "create")
+      .mockImplementation(
+        async (params) => mockSession(params!) as Stripe.Response<Stripe.Checkout.Session>,
+      );
+    const pay = () =>
+      createStripePayment(db, orderId, "http://localhost:5173", { client, secretKey: key });
+    await db.query(
+      "UPDATE inventory_unit SET checkout_protected_until=now()+interval '20 minutes' WHERE id=$1",
+      [unit],
+    );
+    await expect(pay()).rejects.toMatchObject({ status: 409 });
+    expect(create).not.toHaveBeenCalled();
+    const until = (
+      await db.query(
+        "UPDATE inventory_unit SET checkout_protected_until=now()+interval '34 minutes' WHERE id=$1 RETURNING checkout_protected_until",
+        [unit],
+      )
+    ).rows[0].checkout_protected_until;
+    await pay();
+    expect(create.mock.calls[0][0]!.expires_at! * 1000).toBeLessThan(until.getTime());
+  });
+  it("withholds a hosted payment link when the order lost a binding during provider I/O", async () => {
+    const { orderId, unit } = await fixture();
+    vi.spyOn(client.checkout.sessions, "create").mockImplementation(async (params) => {
+      await db.query("UPDATE inventory_unit SET version=version+1 WHERE id=$1", [unit]);
+      return mockSession(params!) as Stripe.Response<Stripe.Checkout.Session>;
+    });
+    await expect(
+      createStripePayment(db, orderId, "http://localhost:5173", { client, secretKey: key }),
+    ).rejects.toMatchObject({ status: 409 });
+  });
   it("retries a lost create response with the exact persisted request and provider key", async () => {
     const { orderId } = await fixture();
     let stored: Stripe.Checkout.Session | undefined;

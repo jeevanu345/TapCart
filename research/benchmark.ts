@@ -46,7 +46,6 @@ async function main() {
     );
     created = true;
     await pool.query(`INSERT INTO ${table} (id, status) VALUES (1, 'AVAILABLE')`);
-    // Sequential acquisition preserves handles for cleanup even if a later connection fails.
     for (let index = 0; index < concurrency; index++) clients.push(await pool.connect());
     for (const mode of ["conditional", "select_for_update", "naive"] as const) {
       for (let round = 1; round <= rounds; round++) {
@@ -86,8 +85,6 @@ async function main() {
                 throw error;
               }
             } else {
-              // Deliberately synchronize stale reads: this is a deterministic negative control,
-              // not a fair throughput competitor and never touches application inventory.
               let available = false;
               try {
                 const result = await client.query<{ status: string }>(

@@ -253,7 +253,6 @@ describe("Account security and durable notification delivery", () => {
         )
       ).rows[0].count,
     ).toBe(1);
-    // Only this suite's messages are due: do not claim other suites' pending messages.
     await db.query(
       "UPDATE notification_message SET available_at=now()+interval '1 day' WHERE user_id=ANY($1::uuid[])",
       [users],
@@ -536,7 +535,6 @@ describe("Account security and durable notification delivery", () => {
       const owner = await user(),
         key = `smtp:${uuid()}`;
       messages.push(key);
-      // This suite owns the entire isolated schema, including all other queued fixtures.
       await db.query(
         "UPDATE notification_message SET available_at=now()+interval '1 day' WHERE status IN ('PENDING','RETRY')",
       );

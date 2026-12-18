@@ -1,3 +1,3 @@
 # TapCart design context
 
-Superseded. The white-to-black system is documented in `/DESIGN.md` and product context in `/PRODUCT.md`. `design.json` in this folder describes the previous green theme and is not current.
+See [design](../DESIGN.md) and [product](../PRODUCT.md). The token snapshot covers the default light theme. Both themes are defined in the client stylesheet.

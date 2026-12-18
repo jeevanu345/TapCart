@@ -1,5 +1,3 @@
--- Persist encoder/operator session identifiers as audit values without an FK:
--- logout may delete unreferenced sessions; provisioning history must survive.
 ALTER TABLE inventory_unit ADD COLUMN IF NOT EXISTS nfc_policy text NOT NULL DEFAULT 'STATIC' CHECK (nfc_policy IN ('STATIC','NTAG424_SDM'));
 CREATE TABLE nfc_tag (
  unit_id uuid PRIMARY KEY REFERENCES inventory_unit(id) ON DELETE CASCADE,

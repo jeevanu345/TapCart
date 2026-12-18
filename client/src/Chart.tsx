@@ -9,7 +9,9 @@ import {
 } from "recharts";
 import { date, money, type DailySale } from "./api";
 function RevenueDot({ cx = 0, cy = 0 }: { cx?: number; cy?: number }) {
-  return <circle cx={cx} cy={cy} r={4} fill="var(--ink)" stroke="var(--surface)" strokeWidth={2} />;
+  return (
+    <circle cx={cx} cy={cy} r={4} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} />
+  );
 }
 export default function RevenueChart({ sales }: { sales: DailySale[] }) {
   return (
@@ -22,11 +24,11 @@ export default function RevenueChart({ sales }: { sales: DailySale[] }) {
         <AreaChart data={sales} margin={{ top: 12, right: 8, left: -12, bottom: 0 }}>
           <defs>
             <linearGradient id="revenue-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--ink)" stopOpacity={0.14} />
-              <stop offset="100%" stopColor="var(--ink)" stopOpacity={0} />
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.23} />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid vertical={false} stroke="var(--line)" />
+          <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="var(--line)" />
           <XAxis
             dataKey="date"
             tickFormatter={(value) =>
@@ -70,8 +72,8 @@ export default function RevenueChart({ sales }: { sales: DailySale[] }) {
           <Area
             type="linear"
             dataKey="revenueCents"
-            stroke="var(--ink)"
-            strokeWidth={2}
+            stroke="var(--accent)"
+            strokeWidth={2.5}
             fill="url(#revenue-fill)"
             activeDot={RevenueDot}
             animationDuration={650}

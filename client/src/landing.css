@@ -1,0 +1,589 @@
+.lp {
+  color-scheme: light;
+  --bg: #fcfbf7;
+  --surface: #fff;
+  --ink: #191b18;
+  --ink-2: #53544e;
+  --ink-3: #64645e;
+  --inv: #191b18;
+  --inv-ink: white;
+  --inv-hover: #343630;
+  --line: #e4e3db;
+  --line-strong: #d7d5cc;
+  --success: #176843;
+  --accent: #ec531f;
+  color: var(--ink);
+  background: var(--bg);
+}
+.lp .wrap {
+  width: min(89%, 1312px);
+  margin: auto;
+}
+.lp header {
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 2;
+}
+.lp-nav,
+.lp-account,
+.lp nav,
+.lp nav a,
+.product-nav button,
+.lp footer,
+.lp-notes,
+.lp-notes span,
+.eyebrow,
+.tag-label,
+.tag-price,
+.lp-steps li div,
+.lp-product dt,
+.lp-product button,
+.lp-pricing li,
+.demo-title {
+  display: flex;
+  align-items: center;
+}
+.lp-nav,
+.demo-title,
+.tag-price,
+.lp-steps li div {
+  justify-content: space-between;
+}
+.lp-nav {
+  height: 82px;
+  font-weight: 510;
+  font-size: 14px;
+}
+.lp .logo {
+  font-size: 25px;
+}
+.lp nav {
+  gap: clamp(18px, 2.5vw, 40px);
+}
+.lp nav a,
+.product-nav button {
+  gap: 5px;
+}
+.lp-account {
+  gap: 25px;
+}
+.lp .button {
+  min-height: 42px;
+  font-size: 14px;
+  padding: 0 19px;
+  gap: 10px;
+  font-weight: 550;
+}
+.lp-menu.icon-button {
+  display: none;
+}
+.product-nav {
+  position: relative;
+}
+.product-nav > div {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: -16px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  background: white;
+  box-shadow: var(--shadow);
+  width: 202px;
+}
+.lp .product-nav a {
+  padding: 12px;
+  gap: 10px;
+}
+.lp .product-nav a:hover,
+.lp .button.secondary:hover {
+  background: #f2f0e9;
+}
+.lp nav a:hover,
+.product-nav button:hover,
+.lp-account > a:first-child:hover,
+.lp footer a:hover {
+  color: #b0370a;
+}
+.lp-hero {
+  display: grid;
+  grid-template-columns: 47% 50%;
+  justify-content: space-between;
+  align-items: center;
+  padding: clamp(44px, 4.5vw, 76px) 0;
+}
+.eyebrow,
+.tag-label,
+.lp-steps li div span {
+  font: 550 12px var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  gap: 9px;
+}
+.eyebrow svg,
+.lp-notes svg,
+.tag-label svg,
+.lp-steps svg,
+.lp-pricing li svg {
+  color: var(--accent);
+}
+.lp h1 {
+  font-size: clamp(62px, 7.25vw, 107px);
+  font-weight: 550;
+  line-height: 1.02;
+  letter-spacing: -0.061em;
+  margin: 26px 0 16px;
+}
+.lp em {
+  font:
+    italic 440 1.06em/0.98 "Newsreader Variable",
+    Georgia,
+    serif;
+  letter-spacing: -0.049em;
+  color: #de4815;
+}
+.lp-copy > p {
+  font-size: clamp(17px, 1.38vw, 21px);
+  line-height: 1.55;
+  letter-spacing: -0.016em;
+  max-width: 24em;
+  color: var(--ink-2);
+}
+.lp-copy .actions {
+  margin: 32px 0 20px;
+  gap: 12px;
+}
+.lp-copy .button {
+  min-height: 52px;
+  font-size: 15px;
+  padding: 0 23px;
+}
+.lp .button.secondary {
+  background: transparent;
+}
+.lp-notes {
+  gap: 20px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.lp-notes span {
+  gap: 6px;
+}
+.lp-notes svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
+}
+.garment {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1.1;
+  background: #624f35;
+}
+.garment > img,
+.garment > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.garment > svg {
+  fill: none;
+  stroke: white;
+  stroke-width: 1.6;
+  stroke-dasharray: 4 4;
+}
+.hotspot {
+  position: absolute;
+  top: 55%;
+  left: 68%;
+  transform: translate(-50%, -50%);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid #ffffffd9;
+  background: #ffffff50;
+  box-shadow: 0 0 0 8px #ffffff33;
+  display: grid;
+  place-items: center;
+}
+.hotspot:after {
+  content: "";
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px white;
+}
+.hotspot:hover:after {
+  transform: scale(1.15);
+}
+.tag-card {
+  position: absolute;
+  left: 6%;
+  bottom: 7%;
+  background: #fffefa;
+  display: grid;
+  padding: 19px 21px;
+  box-shadow: 0 8px 36px #21170f35;
+  width: clamp(216px, 19vw, 268px);
+  text-align: left;
+  transition: transform 0.2s var(--ease-out);
+}
+.tag-card:hover {
+  transform: translateY(-3px);
+}
+.tag-card:focus-visible,
+.hotspot:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 5px;
+}
+.tag-label {
+  font-size: 10.5px;
+  gap: 7px;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+}
+.tag-card > strong {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+  margin-top: 12px;
+}
+.tag-variant {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.tag-price {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 15px;
+  font-weight: 610;
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.tag-price .status {
+  letter-spacing: normal;
+}
+.lp-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--line);
+  padding: 44px 0 64px;
+}
+.lp-steps li {
+  padding: 0 12%;
+  border-left: 1px solid var(--line);
+}
+.lp-steps li:first-child {
+  padding-left: 0;
+  border: 0;
+}
+.lp-steps li:last-child {
+  padding-right: 0;
+}
+.lp-steps li div span {
+  color: var(--ink-3);
+}
+.lp h3,
+.lp dt {
+  font-size: 20px;
+  letter-spacing: -0.035em;
+  font-weight: 590;
+}
+.lp-steps h3 {
+  margin: 17px 0 6px;
+}
+.lp-steps p,
+.lp dd,
+.lp-pricing p,
+.walkthrough p {
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.lp h2 {
+  font-size: clamp(42px, 4.5vw, 66px);
+  line-height: 1.08;
+  font-weight: 520;
+  letter-spacing: -0.06em;
+}
+.lp-product {
+  background: #20231f;
+  color: white;
+  --ink-2: #cecec6;
+}
+.lp-product .wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 10%;
+}
+.lp-product .wrap,
+.lp-pricing {
+  padding: clamp(56px, 7vw, 112px) 0;
+}
+.lp-product h2 {
+  margin: 26px 0 12px;
+  max-width: 9em;
+}
+.lp-product p {
+  font-size: 17px;
+  max-width: 27em;
+  color: var(--ink-2);
+}
+.lp-product em,
+.lp-product dt svg,
+.lp-product button {
+  color: #ff956a;
+}
+.lp-product button {
+  margin-top: 20px;
+  gap: 8px;
+}
+.lp-product dl > div {
+  padding: 26px 0;
+}
+.lp-product dl > div + div {
+  border-top: 1px solid #ffffff30;
+}
+.lp-product dt {
+  gap: 14px;
+}
+.lp-product dd {
+  margin: 6px 0 0 36px;
+}
+.lp-pricing > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin: 36px 0 18px;
+}
+.lp-pricing article {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  background: white;
+  padding: clamp(20px, 2vw, 34px);
+  gap: 14px;
+}
+.lp-pricing article:nth-child(2) {
+  border-color: var(--accent);
+}
+.lp-pricing strong {
+  font-size: 30px;
+  letter-spacing: -0.045em;
+  color: var(--ink);
+}
+.lp-pricing ul {
+  margin: auto 0 10px;
+  padding-top: 10px;
+}
+.lp-pricing li {
+  gap: 8px;
+  padding: 5px 0;
+}
+.lp-pricing > p {
+  font-size: 13px;
+}
+.lp footer {
+  padding: 32px 0;
+  gap: 22px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.lp footer span:nth-child(2) {
+  margin-right: auto;
+}
+.walkthrough.modal {
+  width: min(440px, 100%);
+}
+.walkthrough img {
+  width: 100%;
+  height: min(32vh, 250px);
+  object-fit: cover;
+}
+.walkthrough p {
+  margin-top: 6px;
+}
+.walkthrough .button {
+  min-height: 44px;
+}
+@media (max-width: 980px) {
+  .lp .wrap {
+    width: 92%;
+  }
+  .lp nav {
+    font-size: 13px;
+    gap: 16px;
+  }
+  .lp-account {
+    gap: 14px;
+  }
+  .lp-copy .button {
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  .lp-notes {
+    gap: 10px;
+    font-size: 12px;
+  }
+  .garment {
+    aspect-ratio: 0.88;
+  }
+  .tag-card {
+    padding: 14px;
+    width: 195px;
+  }
+  .lp-pricing > div {
+    gap: 10px;
+  }
+}
+@media (max-width: 820px) {
+  .lp-nav {
+    height: 70px;
+  }
+  .lp-menu.icon-button {
+    display: grid;
+  }
+  .lp nav {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    background: var(--bg);
+    box-shadow: 0 16px 15px #0001;
+    padding: 16px 5%;
+    font-size: 16px;
+  }
+  .lp nav[data-open="true"] {
+    display: grid;
+  }
+  .lp nav a,
+  .product-nav button {
+    min-height: 40px;
+  }
+  .product-nav > div {
+    position: static;
+    width: 100%;
+    box-shadow: none;
+  }
+  .lp-hero,
+  .lp-product .wrap,
+  .lp-pricing > div {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+  .lp-hero {
+    padding: 44px 0 32px;
+  }
+  .lp h1 {
+    font-size: clamp(50px, 15vw, 86px);
+    margin: 20px 0 12px;
+  }
+  .lp .wrap {
+    width: min(90%, 600px);
+  }
+  .lp-copy .actions {
+    margin: 24px 0 16px;
+  }
+  .lp-copy .button {
+    min-height: 48px;
+  }
+  .garment {
+    aspect-ratio: 1.08;
+  }
+  .tag-card {
+    width: 50%;
+    max-width: 220px;
+    bottom: 5%;
+    left: 5%;
+  }
+  .tag-price {
+    margin-top: 8px;
+    padding-top: 8px;
+    font-size: 15px;
+  }
+  .tag-card > strong {
+    font-size: 17px;
+    margin-top: 6px;
+  }
+  .tag-label {
+    font-size: 9px;
+  }
+  .lp-steps {
+    grid-template-columns: 1fr 1fr;
+    padding: 32px 0;
+    gap: 28px 20px;
+  }
+  .lp-steps li {
+    padding: 0;
+    border: none;
+  }
+  .lp-steps p {
+    font-size: 14px;
+  }
+  .lp h3 {
+    font-size: 18px;
+  }
+  .lp-account {
+    gap: 10px;
+  }
+  .lp .logo {
+    font-size: 21px;
+  }
+  .lp-account .button {
+    padding: 0 11px;
+    gap: 4px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 480px) {
+  .lp-account .button svg {
+    display: none;
+  }
+  .lp-account {
+    gap: 8px;
+    font-size: 13px;
+  }
+  .lp-copy .actions {
+    gap: 8px;
+  }
+  .lp-copy .button {
+    font-size: 13px;
+    padding: 0 12px;
+    gap: 7px;
+  }
+  .tag-card {
+    padding: 12px;
+    width: 53%;
+  }
+  .tag-price .status {
+    font-size: 10px;
+  }
+  .hotspot {
+    width: 36px;
+    height: 36px;
+  }
+  .lp footer span:nth-child(2) {
+    order: 1;
+    width: 100%;
+  }
+}
+@media (max-width: 365px) {
+  .lp-account .button {
+    display: none;
+  }
+  .lp-copy .button {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .lp-notes {
+    font-size: 11px;
+  }
+  .tag-card {
+    width: 56%;
+    padding: 9px;
+  }
+}

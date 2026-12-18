@@ -1,7 +1,18 @@
+import { deskPayable, useOrderFeed } from "./checkout";
 import { Select } from "./select";
 import { lazy, Suspense, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
+  Users,
+  Store as Shop,
+  BadgeCheck,
+  Clock3,
+  CreditCard,
+  IndianRupee,
+  ShoppingBag,
+  Boxes,
+  Timer,
+  ClipboardList,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -21,7 +32,6 @@ import {
   write,
   type Customer,
   type Dashboard,
-  type Order,
   type Store,
   type Team,
   type User,
@@ -89,7 +99,7 @@ function Setup({ data }: { data: Dashboard }) {
 }
 export function Overview() {
   const { data, error, loading, reload } = useData<Dashboard>("/dashboard");
-  const pending = useData<Order[]>("/orders");
+  const pending = useOrderFeed();
   const [period, setPeriod] = useState("14");
   const today = new Date().toLocaleDateString("en-IN", {
     weekday: "long",
@@ -101,7 +111,7 @@ export function Overview() {
   const metrics = data.metrics;
   const sales = data.dailySales.slice(-Number(period));
   const stockTotal = metrics.availableUnits + metrics.reservedUnits + metrics.soldUnits;
-  const waiting = (pending.data || []).filter((order) => order.status === "PAYMENT_PENDING");
+  const waiting = (pending.data || []).filter(deskPayable);
   const stock = [
     { label: "Available", value: metrics.availableUnits, cls: "s1" },
     { label: "Reserved", value: metrics.reservedUnits, cls: "s2" },
@@ -114,7 +124,14 @@ export function Overview() {
         description={today}
         actions={
           <>
-            <Button variant="secondary" onClick={reload} aria-label="Refresh overview">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                reload();
+                pending.reload();
+              }}
+              aria-label="Refresh overview"
+            >
               <RefreshCw size={15} />
             </Button>
             <Link to="/store/inventory?add=1" className="button primary">
@@ -127,6 +144,7 @@ export function Overview() {
       <Setup data={data} />
       {waiting.length > 0 && (
         <Link to="/store/desk" className="next-action">
+          <ClipboardList size={18} />
           <strong>
             {waiting.length} {waiting.length === 1 ? "order is" : "orders are"} waiting at the desk
           </strong>
@@ -136,14 +154,20 @@ export function Overview() {
       )}
       <div className="metric-strip">
         <div>
-          <span>Revenue, all time</span>
+          <span>
+            <IndianRupee size={16} />
+            Revenue, all time
+          </span>
           <strong>
             <CountUp value={metrics.revenueCents} format={money} step={100} />
           </strong>
           <small>Net of returns</small>
         </div>
         <div>
-          <span>Completed orders</span>
+          <span>
+            <ShoppingBag size={16} />
+            Completed orders
+          </span>
           <strong>
             <CountUp value={metrics.completedOrders} />
           </strong>
@@ -152,14 +176,20 @@ export function Overview() {
           </small>
         </div>
         <div>
-          <span>Available units</span>
+          <span>
+            <Boxes size={16} />
+            Available units
+          </span>
           <strong>
             <CountUp value={metrics.availableUnits} />
           </strong>
           <small>{metrics.products} products</small>
         </div>
         <div>
-          <span>Held right now</span>
+          <span>
+            <Timer size={16} />
+            Held right now
+          </span>
           <strong>
             <CountUp value={metrics.reservedUnits} />
           </strong>
@@ -196,16 +226,28 @@ export function Overview() {
             />
           )}
         </Panel>
-        <Panel title="Stock" subtitle={`${stockTotal.toLocaleString("en-IN")} units tracked`}>
-          <div className="stock-bar" aria-hidden="true">
-            {stock.map((row) => (
-              <i
-                key={row.label}
-                className={row.cls}
-                style={{ flexGrow: stockTotal ? row.value / stockTotal : 0 }}
-              />
-            ))}
+        <Panel title="Stock breakdown" className="stock-panel">
+          <div className="stock-chart" aria-hidden="true">
+            <svg viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="52" stroke="var(--line)" />
+              {stockTotal > 0 &&
+                stock.map((row, i) => (
+                  <circle
+                    key={row.label}
+                    cx="60"
+                    cy="60"
+                    r="52"
+                    stroke={`var(--${row.cls})`}
+                    pathLength={stockTotal}
+                    strokeDasharray={`${row.value} ${stockTotal}`}
+                    strokeDashoffset={-stock.slice(0, i).reduce((sum, item) => sum + item.value, 0)}
+                  />
+                ))}
+            </svg>
+            <strong>{stockTotal.toLocaleString("en-IN")}</strong>
+            <small>Units</small>
           </div>
+          <span className="sr-only">{stockTotal} units tracked</span>
           <dl className="stat-list">
             {stock.map((row) => (
               <div key={row.label}>
@@ -232,7 +274,7 @@ export function Overview() {
           }
         >
           {data.recentOrders.length ? (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table>
                 <thead>
                   <tr>
@@ -336,15 +378,24 @@ export function Customers() {
       />
       <div className="metric-strip three">
         <div>
-          <span>Customers</span>
+          <span>
+            <Users size={16} />
+            Customers
+          </span>
           <strong>{data?.length || 0}</strong>
         </div>
         <div>
-          <span>Completed orders</span>
+          <span>
+            <ShoppingBag size={16} />
+            Completed orders
+          </span>
           <strong>{data?.reduce((sum, customer) => sum + customer.orders, 0) || 0}</strong>
         </div>
         <div>
-          <span>Lifetime sales</span>
+          <span>
+            <IndianRupee size={16} />
+            Lifetime sales
+          </span>
           <strong>
             {money(data?.reduce((sum, customer) => sum + customer.totalCents, 0) || 0)}
           </strong>
@@ -366,7 +417,7 @@ export function Customers() {
         ) : error ? (
           <ErrorState error={error} retry={reload} />
         ) : rows.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -580,7 +631,7 @@ export function Intelligence() {
           title="Seven-day forecast"
           subtitle="Estimates from observed sales. Low-confidence rows have limited history."
         >
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -696,16 +747,20 @@ export function Admin({ users = false }: { users?: boolean }) {
       />
       <div className="metric-strip">
         {[
-          { label: "Registered stores", value: list.length },
-          { label: "Awaiting approval", value: count("PENDING") },
-          { label: "Active stores", value: count("APPROVED") },
+          { label: "Registered stores", icon: Shop, value: list.length },
+          { label: "Awaiting approval", icon: Clock3, value: count("PENDING") },
+          { label: "Active stores", icon: BadgeCheck, value: count("APPROVED") },
           {
             label: "Plan requests",
+            icon: CreditCard,
             value: list.filter((store) => store.planRequested).length,
           },
         ].map((stat) => (
           <div key={stat.label}>
-            <span>{stat.label}</span>
+            <span>
+              <stat.icon size={16} />
+              {stat.label}
+            </span>
             <strong>
               <CountUp value={stat.value} />
             </strong>
@@ -729,7 +784,7 @@ export function Admin({ users = false }: { users?: boolean }) {
         ) : stores.error || people.error ? (
           <ErrorState error={stores.error || people.error} retry={stores.reload} />
         ) : users ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -758,7 +813,7 @@ export function Admin({ users = false }: { users?: boolean }) {
             </table>
           </div>
         ) : shownStores.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>

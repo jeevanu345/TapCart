@@ -1,4 +1,3 @@
-/* NFC workbench: one task at a time, using the shared monochrome tokens. */
 .modal.nfc-dialog {
   width: min(720px, calc(100vw - 32px));
   padding: 28px;
@@ -32,8 +31,8 @@
   text-align: center;
 }
 .nfc-tab[aria-selected="true"] {
-  background: var(--inv);
-  color: var(--inv-ink);
+  color: var(--brand);
+  background: var(--tint);
 }
 .nfc-tab:focus-visible,
 .nfc-panel:focus-visible,

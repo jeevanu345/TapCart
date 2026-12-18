@@ -1,6 +1,13 @@
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
-import { Download, RefreshCw } from "lucide-react";
+import {
+  IndianRupee,
+  ShoppingBag,
+  ReceiptText,
+  RotateCcw,
+  Download,
+  RefreshCw,
+} from "lucide-react";
 import {
   dateTime,
   downloadCSV,
@@ -70,28 +77,40 @@ export function Reports() {
         <>
           <div className="metric-strip">
             <div>
-              <span>Revenue</span>
+              <span>
+                <IndianRupee size={16} />
+                Revenue
+              </span>
               <strong>
                 <CountUp value={now?.revenueCents || 0} format={money} step={100} />
               </strong>
               <Delta now={now?.revenueCents || 0} before={before?.revenueCents || 0} days={days} />
             </div>
             <div>
-              <span>Orders</span>
+              <span>
+                <ShoppingBag size={16} />
+                Orders
+              </span>
               <strong>
                 <CountUp value={now?.orders || 0} />
               </strong>
               <Delta now={now?.orders || 0} before={before?.orders || 0} days={days} />
             </div>
             <div>
-              <span>Average order</span>
+              <span>
+                <ReceiptText size={16} />
+                Average order
+              </span>
               <strong>
                 <CountUp value={Math.round(average)} format={money} step={100} />
               </strong>
               <Delta now={average} before={beforeAverage} days={days} />
             </div>
             <div>
-              <span>Units returned</span>
+              <span>
+                <RotateCcw size={16} />
+                Units returned
+              </span>
               <strong>
                 <CountUp value={now?.returns || 0} />
               </strong>
@@ -127,7 +146,7 @@ export function Reports() {
             </Panel>
             <Panel title="Top products">
               {data.topProducts.length ? (
-                <div className="table-wrap">
+                <div className="table-wrap" tabIndex={0}>
                   <table>
                     <thead>
                       <tr>

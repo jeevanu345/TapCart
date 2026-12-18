@@ -63,8 +63,6 @@ export function decryptTagKey(value: string, master: Buffer, context: string) {
     throw new ApiError(503, "Authenticated NFC key cannot be decrypted.");
   }
 }
-/** Accept only the explicitly supported NXP AES SDM profile: plaintext UID+counter,
- * SDMMACInputOffset == SDMMACOffset. Counter string is the six ASCII hex characters mirrored MSB-first; cryptographic context uses LE. */
 export async function verifyTagForUnit(
   db: Pick<Database, "query">,
   unitId: string,
@@ -74,8 +72,6 @@ export async function verifyTagForUnit(
   const uid = hex(payload.uid, 7),
     counterBytes = hex(payload.counter, 3).reverse(),
     mac = hex(payload.mac, 8);
-  // Caller holds one transaction through policy check, counter acceptance and inventory mutation.
-  // Always acquire inventory before tag rows, matching enrollment, to serialize policy changes.
   const unit = (
     await db.query("SELECT store_id,nfc_policy FROM inventory_unit WHERE id=$1 FOR UPDATE", [
       unitId,

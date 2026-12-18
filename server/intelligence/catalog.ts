@@ -63,7 +63,6 @@ export async function localEmbeddings(texts: string[]): Promise<number[][]> {
     embedder = (async () => {
       const { pipeline, env } = await import("@huggingface/transformers");
       env.cacheDir = resolve(process.env.AI_MODEL_CACHE || ".cache/models");
-      // Network downloads must be explicitly enabled by the operator/warmup command.
       env.allowRemoteModels = process.env.AI_ALLOW_MODEL_DOWNLOAD === "true";
       let running = false;
       const extractor = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", {
@@ -109,7 +108,6 @@ export async function searchCatalog(
   let scores: number[] = [];
   if (filters.text && eligible.length) {
     try {
-      // Cache by full catalog, independent of a shopper's price filter.
       const key = JSON.stringify(
         items.map((p) => [p.id, p.name, p.description, p.category, p.sku]),
       );
@@ -135,7 +133,7 @@ export async function searchCatalog(
       );
       mode = "semantic-local";
     } catch {
-      /* Search remains useful when a local model is absent or busy. UI identifies this mode. */
+      mode = "lexical-local";
     }
   }
   if (mode === "lexical-local")

@@ -1,0 +1,105 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 112 and seed 3632705783238851284 with 2 workers on 10 cores with 3641MB heap and 64MB offheap memory [pid: 47358] (Mac OS X 27.3 aarch64, Eclipse Adoptium 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file TapCart.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Parsing file TLC.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module TapCart
+Starting... (2026-12-18 01:38:52)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-18 01:38:52.
+Error: Action property ProtectionIntegrity is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ charges = [A1 |-> 0, A2 |-> 0, B1 |-> 0]
+/\ epoch = 0
+/\ steps = 0
+/\ binding = "NONE"
+/\ actor = "NONE"
+/\ state = "AVAILABLE"
+/\ protection = FALSE
+/\ observed = {0}
+/\ action = "Init"
+/\ version = 0
+/\ used = {}
+/\ expired = FALSE
+/\ processed = {}
+/\ rid = 0
+/\ orders = [ A1 |-> [rid |-> 0, version |-> 0, epoch |-> 0, status |-> "NEW"],
+  A2 |-> [rid |-> 0, version |-> 0, epoch |-> 0, status |-> "NEW"],
+  B1 |-> [rid |-> 0, version |-> 0, epoch |-> 0, status |-> "NEW"] ]
+/\ sales = <<>>
+/\ owner = "NONE"
+
+State 2: <Next line 82, col 18 to line 82, col 78 of module TapCart>
+/\ charges = [A1 |-> 0, A2 |-> 0, B1 |-> 0]
+/\ epoch = 0
+/\ steps = 1
+/\ binding = "NONE"
+/\ actor = "A"
+/\ state = "RESERVED"
+/\ protection = FALSE
+/\ observed = {0, 1}
+/\ action = "Reserve"
+/\ version = 1
+/\ used = {1}
+/\ expired = FALSE
+/\ processed = {}
+/\ rid = 1
+/\ orders = [ A1 |-> [rid |-> 0, version |-> 0, epoch |-> 0, status |-> "NEW"],
+  A2 |-> [rid |-> 0, version |-> 0, epoch |-> 0, status |-> "NEW"],
+  B1 |-> [rid |-> 0, version |-> 0, epoch |-> 0, status |-> "NEW"] ]
+/\ sales = <<>>
+/\ owner = "A"
+
+State 3: <Next line 84, col 13 to line 84, col 57 of module TapCart>
+/\ charges = [A1 |-> 0, A2 |-> 0, B1 |-> 0]
+/\ epoch = 0
+/\ steps = 2
+/\ binding = "A1"
+/\ actor = "A"
+/\ state = "RESERVED"
+/\ protection = TRUE
+/\ observed = {0, 1, 2}
+/\ action = "Checkout"
+/\ version = 2
+/\ used = {1}
+/\ expired = FALSE
+/\ processed = {}
+/\ rid = 1
+/\ orders = [ A1 |-> [rid |-> 1, version |-> 2, epoch |-> 0, status |-> "PENDING"],
+  A2 |-> [rid |-> 0, version |-> 0, epoch |-> 0, status |-> "NEW"],
+  B1 |-> [rid |-> 0, version |-> 0, epoch |-> 0, status |-> "NEW"] ]
+/\ sales = <<>>
+/\ owner = "A"
+
+State 4: <Next line 84, col 13 to line 84, col 57 of module TapCart>
+/\ charges = [A1 |-> 0, A2 |-> 0, B1 |-> 0]
+/\ epoch = 0
+/\ steps = 3
+/\ binding = "A2"
+/\ actor = "A"
+/\ state = "RESERVED"
+/\ protection = TRUE
+/\ observed = {0, 1, 2, 3}
+/\ action = "Checkout"
+/\ version = 3
+/\ used = {1}
+/\ expired = FALSE
+/\ processed = {}
+/\ rid = 1
+/\ orders = [ A1 |-> [rid |-> 1, version |-> 2, epoch |-> 0, status |-> "PENDING"],
+  A2 |-> [rid |-> 1, version |-> 3, epoch |-> 0, status |-> "PENDING"],
+  B1 |-> [rid |-> 0, version |-> 0, epoch |-> 0, status |-> "NEW"] ]
+/\ sales = <<>>
+/\ owner = "A"
+
+57 states generated, 46 distinct states found, 31 states left on queue.
+The depth of the complete state graph search is 4.
+The average outdegree of the complete state graph is 4 (minimum is 0, the maximum 5 and the 95th percentile is 5).
+Finished in 00s at (2026-12-18 01:38:52)

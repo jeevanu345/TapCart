@@ -1,6 +1,6 @@
 # UI audit and rebuild direction
 
-> The visual direction below (warm white, forest green, serif titles) was replaced by the white-to-black system in [DESIGN.md](../DESIGN.md). The functional findings and paper-derived UX contract still apply.
+> The visual direction below (warm white, forest green, serif titles) was replaced by the current TapCart design in [DESIGN.md](../DESIGN.md). The functional findings and paper-derived UX contract still apply.
 
 Audit completed from the full legacy source before rebuilding. Scope: every `app/**/*.tsx`, `components/**/*.tsx`, `hooks/*`, `styles/*`, `app/*.css`, root configuration, existing tests and public assets. No legacy source was changed for this audit.
 

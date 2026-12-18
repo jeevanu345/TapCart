@@ -25,7 +25,7 @@ The supplied [research manuscript](nfc.tex) drives the per-unit reservation prot
 - Account recovery, verified email, authenticator MFA and one-use recovery codes; durable SMTP delivery with retries and a development capture inbox. [Security setup](docs/security.md).
 - Suppliers, reviewed purchase drafts, partial receiving with cost snapshots, server-priced coupons and payment reconciliation. [Commerce guide](docs/commerce.md).
 - Supplier-aware replenishment and rolling backtests, local invoice OCR with staff review, semantic catalog search, human-reviewed anomaly alerts and an English/Hindi/Kannada assistant with evidence. [Intelligence setup and limits](docs/intelligence.md).
-- Browser NFC encoding/read-back, authenticated NTAG424 SDM support, independent bounded TLA+ checks, expanded PostgreSQL fault scenarios and hardware trial instrumentation. [NFC guide](docs/nfc.md), [actual formal results](research/formal/README.md).
+- Browser NFC encoding/read-back, authenticated NTAG424 SDM support, independent bounded TLA+ checks, expanded PostgreSQL fault scenarios and hardware trial instrumentation. [NFC guide](docs/nfc.md), [actual formal results](research/formal/README.md), [200-client contention and twelve fault scenarios](research/evidence/README.md).
 
 Initial local AI setup: `npm run ai:models`. SMTP credentials and NFC hardware/personalization are required to validate real delivery and physical tags. Software tests do not substitute for those checks.
 
@@ -54,7 +54,7 @@ The development seed is explicit, refused in production, idempotent on a populat
 | Administrator | admin@tapcart.local   |
 | Pending store | pending@tapcart.local |
 
-Use separate browser profiles or private windows to exercise shopper and store roles at the same time. In Tag studio, open/copy an available unit link, sign in as a shopper, reserve it, then checkout. A desk order remains PAYMENT_PENDING until staff actually collect and confirm payment.
+Use two browser profiles to test checkout. In **Tag studio**, copy an available unit link. Open it as a shopper, reserve the item and choose **Pay at the desk**. Reload and select **Resume order** to verify recovery. In the store profile, open **Desk** and confirm the simulated cash payment before the deadline. The shopper can then open the completed receipt. A separate checkout is available for each store.
 
 `.env.example` documents configuration. Development simulation requires ALLOW_DEVELOPMENT_PAYMENTS=true and is refused in production. Demo credentials and historical fixtures are not production account setup.
 

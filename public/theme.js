@@ -1,4 +1,3 @@
-// Runs before first paint so a stored dark theme never flashes white.
 (function () {
   var theme = null;
   try {

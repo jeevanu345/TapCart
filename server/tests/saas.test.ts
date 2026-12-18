@@ -108,7 +108,7 @@ describe("SaaS workspace", () => {
   it("plan limits block growth; an administrator applies a requested plan", async () => {
     const { store: current } = (await store.agent.get("/api/workspace")).body;
     expect(current.plan).toBe("STARTER");
-    await join("STAFF", "seat@tapcart.local"); // owner + 1 fills Starter's 2 seats
+    await join("STAFF", "seat@tapcart.local");
     const blocked = await send(store, "post", "/api/team/invites", { role: "STAFF", email: "" });
     expect(blocked.status).toBe(402);
     expect(blocked.body.code).toBe("PLAN_LIMIT");

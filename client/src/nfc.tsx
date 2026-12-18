@@ -622,7 +622,6 @@ function NfcTagRegistrationSession({ unitId }: { unitId: string }) {
         .toUpperCase(),
       sdmFileReadKey = String(data.get("sdmFileReadKey") ?? "");
     const confirmed = data.get("hardwarePersonalizationConfirmed") === "on";
-    // Clear the password element before any asynchronous work; raw keys never enter React state or persistent browser storage.
     form.reset();
     setError("");
     setNotice("");

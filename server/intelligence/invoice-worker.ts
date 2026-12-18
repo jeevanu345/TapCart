@@ -47,7 +47,6 @@ async function extract() {
             viewport = page.getViewport({ scale });
           if (viewport.width * viewport.height > 8000000) throw Error("PDF page is too large.");
           const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
-          // PDF.js uses DOM interfaces; the supported native Node canvas implements its rendering surface.
           await page.render({
             canvas: canvas as unknown as HTMLCanvasElement,
             canvasContext: canvas.getContext("2d") as unknown as CanvasRenderingContext2D,

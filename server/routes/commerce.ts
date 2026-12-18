@@ -20,7 +20,6 @@ import {
   validatePurchase,
 } from "../commerce/purchasing.js";
 
-// Re-export pricing so integrations have one stable module entry point.
 export { preparePricing, claimPricing };
 const supplierSchema = z
   .object({
@@ -459,7 +458,6 @@ export function registerCommerceRoutes(app: Express, db: Database, options: AppO
       }),
     );
     try {
-      // Provider calls deliberately occur outside SQL transactions. Existing helpers own durable provider idempotency.
       if (input.action === "PAYMENT") await createStripePayment(db, orderId, options.origin);
       else await createStripeRefund(db, orderId);
       await db.transaction((client) =>

@@ -1,10 +1,20 @@
 import { Select } from "./select";
-import { useEffect, useState, type FormEvent } from "react";
+import { useContext, useEffect, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowRight, Check, Copy, Trash2, UserPlus } from "lucide-react";
+import {
+  Store,
+  Users,
+  CreditCard,
+  UserRound,
+  ArrowRight,
+  Check,
+  Copy,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
 import { PLANS, planById, type PlanId } from "../../server/plans";
 import { date, message, useData, write, type Team as TeamData, type Workspace } from "./api";
-import { homeFor, useAuth } from "./App";
+import { StoreContext, homeFor, useAuth } from "./App";
 import { AuthFrame, PasswordInput } from "./auth";
 import {
   Button,
@@ -22,13 +32,13 @@ export function Settings() {
   const [params, setParams] = useSearchParams();
   const store = user?.role === "STORE";
   const tabs = store
-    ? [
-        ["store", "Store"],
-        ["team", "Team"],
-        ["plan", "Plan & usage"],
-        ["account", "Account"],
-      ]
-    : [["account", "Account"]];
+    ? ([
+        ["store", "Store", Store],
+        ["team", "Team", Users],
+        ["plan", "Plan & usage", CreditCard],
+        ["account", "Account", UserRound],
+      ] as const)
+    : ([["account", "Account", UserRound]] as const);
   const requested = params.get("tab");
   const tab = tabs.some(([value]) => value === requested) ? requested : tabs[0][0];
   return (
@@ -36,14 +46,14 @@ export function Settings() {
       <PageTitle title="Settings" description="Your store, your team and your account." />
       {tabs.length > 1 && (
         <div className="tabs" role="tablist" aria-label="Settings sections">
-          {tabs.map(([value, label]) => (
+          {tabs.map(([value, label, Icon]) => (
             <button
               key={value}
               role="tab"
               aria-selected={tab === value}
               onClick={() => setParams({ tab: value }, { replace: true })}
             >
-              {label}
+              <Icon size={16} /> {label}
             </button>
           ))}
         </div>
@@ -57,6 +67,7 @@ export function Settings() {
 }
 const canManage = (role?: string | null) => role === "OWNER" || role === "MANAGER";
 function StoreSettings() {
+  const membership = useContext(StoreContext);
   const { user } = useAuth();
   const workspace = useData<Workspace>("/workspace");
   const notify = useNotify();
@@ -85,6 +96,7 @@ function StoreSettings() {
         "PATCH",
       );
       notify("Store settings saved.");
+      membership?.reload();
       workspace.reload();
     } catch (e) {
       setError(message(e));
@@ -201,7 +213,7 @@ function TeamSettings() {
         ) : team.error ? (
           <ErrorState error={team.error} retry={team.reload} />
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -250,7 +262,7 @@ function TeamSettings() {
       </Panel>
       {!!team.data?.invites.length && (
         <Panel title="Open invitations" subtitle="Links work once and expire after seven days.">
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>

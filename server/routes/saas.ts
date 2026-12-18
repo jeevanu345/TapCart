@@ -31,7 +31,6 @@ export async function usage(db: Pick<Database, "query">, storeId: string) {
   ).rows[0];
   return row as { products: number; units: number; seats: number; invites: number; plan: PlanId };
 }
-/** Rejects a growth action that would pass the store's plan limit. Existing data is never touched. */
 export async function assertCapacity(
   db: Pick<Database, "query">,
   storeId: string,
@@ -92,7 +91,6 @@ export function registerSaasRoutes(app: Express, db: Database, options: AppOptio
       .object({ current: z.string().min(1).max(128), next: z.string().min(12).max(128) })
       .parse(req.body);
     await db.transaction(async (client) => {
-      // Serialize credential checks with reset, login and MFA completion before trusting loaded auth.
       const row = (
         await client.query("SELECT password_hash FROM app_user WHERE id=$1 FOR UPDATE", [
           req.auth!.user.id,
@@ -240,7 +238,6 @@ export function registerSaasRoutes(app: Express, db: Database, options: AppOptio
         by: req.auth!.user.name,
       });
     });
-    // The token is hashed for redemption and encrypted in the durable email queue.
     res.status(201).json({ id: inviteId, token, role: input.role, email: input.email });
   });
   app.delete("/api/team/invites/:id", roles("STORE"), async (req, res) => {
@@ -261,7 +258,6 @@ export function registerSaasRoutes(app: Express, db: Database, options: AppOptio
         [userId, storeId],
       );
       if (!removed.rowCount) throw new ApiError(404, "This person is not a removable team member.");
-      // The person keeps their account and order history as a shopper, without store access.
       await client.query("UPDATE app_user SET role='CUSTOMER' WHERE id=$1", [userId]);
       await event(client, "TeamMemberRemoved", storeId, { by: req.auth!.user.name });
     });
@@ -288,7 +284,6 @@ export function registerSaasRoutes(app: Express, db: Database, options: AppOptio
     const password = await hashPassword(input.password),
       userId = uuid();
     const accepted = await db.transaction(async (client) => {
-      // Conditional update: one accept can win, even when a link is opened twice at once.
       const row = (
         await client.query(
           "UPDATE store_invite SET accepted_at=now() WHERE token_hash=$1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>now() RETURNING store_id,role,email",

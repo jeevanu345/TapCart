@@ -1,24 +1,18 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Eye, EyeOff, Store, ShoppingBag } from "lucide-react";
 import { message, write } from "./api";
 import { MfaLoginForm } from "./security";
 import { homeFor, useAuth } from "./App";
-import { Button, ErrorState, Logo, LogoMark, ThemeToggle } from "./ui";
+import { Button, ErrorState, Logo, ThemeToggle } from "./ui";
 export function AuthFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="auth-page">
       <section className="auth-story" aria-hidden="true">
-        <Link to="/" tabIndex={-1}>
-          <Logo />
-        </Link>
-        <div className="auth-mark">
-          <LogoMark size={148} alive />
-        </div>
         <p className="auth-line">
-          One tag. One unit.
+          Tap the tag.
           <br />
-          One owner at a time.
+          Skip the line.
         </p>
       </section>
       <section className="auth-form-side">
@@ -53,7 +47,7 @@ export function PasswordInput({ register = false }: { register?: boolean }) {
           onClick={() => setShow(!show)}
           aria-label={show ? "Hide password" : "Show password"}
         >
-          {show ? "Hide" : "Show"}
+          {show ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </div>
     </label>
@@ -112,7 +106,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       <p>
         {register
           ? "Stores are reviewed by an administrator before their workspace opens."
-          : "Your store, your orders and every tagged unit."}
+          : "Enter your email and password to continue."}
       </p>
       {challengeToken ? (
         <>
@@ -137,14 +131,14 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                   aria-pressed={role === "STORE"}
                   onClick={() => setRole("STORE")}
                 >
-                  I run a store
+                  <Store size={16} /> I run a store
                 </button>
                 <button
                   type="button"
                   aria-pressed={role === "CUSTOMER"}
                   onClick={() => setRole("CUSTOMER")}
                 >
-                  I’m a shopper
+                  <ShoppingBag size={16} /> I’m a shopper
                 </button>
               </div>
               <label>

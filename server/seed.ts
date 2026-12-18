@@ -161,8 +161,6 @@ export async function seedDevelopment(db: Database): Promise<void> {
         );
       }
     }
-    // Development-only fixture history is clearly identified as DEVELOPMENT payments.
-    // It is never executed automatically at server startup or against a populated database.
     for (let day = 29; day >= 0; day--) {
       const dailyOrders = 2 + (day % 4);
       for (let index = 0; index < dailyOrders; index++) {

@@ -7,8 +7,10 @@ import { ApiError } from "../errors.js";
 import { requireAuth, requireStore, roles } from "../auth.js";
 import {
   checkout,
+  confirmDeskPayment,
   event,
   getOrder,
+  getOrders,
   idempotent,
   publicUnit,
   recordPayment,
@@ -80,20 +82,35 @@ export function registerShoppingRoutes(app: Express, db: Database, options: AppO
     res.json(
       (
         await db.query(
-          `${unitSelect} WHERE u.owner_session_id=$1 AND u.status='RESERVED' ORDER BY u.created_at,u.id`,
+          `SELECT held.*,held.checkout_protected_until>now() AS protected FROM
+          (${unitSelect} WHERE u.owner_session_id=$1 AND u.status='RESERVED'
+           AND (u.reserved_until>now() OR u.checkout_protected_until>now())) held ORDER BY held.created_at,held.id`,
           [req.auth!.sessionId],
         )
-      ).rows.map((row) => publicUnit(row, req.auth)),
+      ).rows.map((row) =>
+        publicUnit(
+          row.protected ? row : { ...row, checkout_order_id: null, checkout_protected_until: null },
+          req.auth,
+        ),
+      ),
     );
   });
   app.post("/api/orders", roles("CUSTOMER"), async (req, res) => {
     const input = z
       .object({
         items: z
-          .array(z.object({ unitId: uuidValue, reservationId: uuidValue, version }))
+          .array(
+            z.object({
+              unitId: uuidValue,
+              reservationId: uuidValue,
+              version,
+              expectedPriceCents: z.number().int().min(0).max(100_000_000).optional(),
+            }),
+          )
           .min(1)
           .max(30),
         method: z.enum(["DESK", "DEVELOPMENT", "CARD"]),
+        expectedTotalCents: z.number().int().min(0).max(2147483647).optional(),
         couponCode: z.string().trim().max(40).optional(),
       })
       .parse(req.body);
@@ -121,7 +138,12 @@ export function registerShoppingRoutes(app: Express, db: Database, options: AppO
         [user.role, user.id, storeId],
       )
     ).rows;
-    res.json(await Promise.all(rows.map((row) => getOrder(db, row.id))));
+    res.json(
+      await getOrders(
+        db,
+        rows.map((row) => row.id),
+      ),
+    );
   });
   app.get("/api/orders/:id", requireAuth, async (req, res) =>
     res.json(await authorizeOrder(db, req, id(req))),
@@ -153,7 +175,7 @@ export function registerShoppingRoutes(app: Express, db: Database, options: AppO
         `cash:${req.auth!.user.id}`,
         req.get("Idempotency-Key"),
         { orderId: order.id },
-        (client) => recordPayment(client, order.id, `cash:${order.id}`, "SUCCEEDED", "DESK"),
+        (client) => confirmDeskPayment(client, order.id),
       ),
     );
   });

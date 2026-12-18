@@ -6,7 +6,7 @@ type Props = Omit<
   ComponentPropsWithoutRef<"input">,
   "list" | "value" | "onChange" | "defaultValue"
 > & { options: string[]; defaultValue?: string; onValueChange?: (value: string) => void };
-/** Editable category input: existing suggestions are optional; new values remain valid. */
+
 export function AutocompleteInput({
   options,
   defaultValue,

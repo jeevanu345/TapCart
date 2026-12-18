@@ -138,7 +138,7 @@ export function write<T>(path: string, body: unknown, method = "POST", key?: str
     headers: key ? { "Idempotency-Key": key } : {},
   });
 }
-export function useData<T>(path: string | null) {
+export function useData<T>(path: string | null, clearOnError = false) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -157,7 +157,10 @@ export function useData<T>(path: string | null) {
         if (active) setData(value);
       })
       .catch((e: unknown) => {
-        if (active) setError(message(e));
+        if (active) {
+          if (clearOnError) setData(null);
+          setError(message(e));
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -165,7 +168,7 @@ export function useData<T>(path: string | null) {
     return () => {
       active = false;
     };
-  }, [path, revision]);
+  }, [path, revision, clearOnError]);
   return { data, error, loading, reload };
 }
 export const message = (error: unknown) =>

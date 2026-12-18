@@ -48,6 +48,17 @@ test("store operations render live data, create stock, answer a question, and fi
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+  for (const selector of [
+    ".panel",
+    ".metric-strip>div",
+    ".button.primary",
+    ".select-trigger",
+    ".product-art",
+  ]) {
+    await expect(page.locator(selector).first()).toHaveCSS("border-top-left-radius", "0px");
+  }
+  await expect(page.getByRole("button", { name: "Search workspace" })).toBeVisible();
+  await expect(page.locator(".inventory-table .row-actions").first()).toBeInViewport();
   await page.screenshot({ path: "test-results/tapcart-inventory-mobile.png", fullPage: true });
   expect(errors).toEqual([]);
 });
@@ -64,19 +75,75 @@ test("shopper reserves an exact unit, checks out at desk, and staff settles it",
   const rows: { id: string; status: string; name: string }[] = await units.json();
   const unit = rows.find((row) => row.status === "AVAILABLE");
   if (!unit) throw new Error("Seed must include an available physical unit.");
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`/u/${unit.id}`);
   await page.getByRole("button", { name: /Reserve this item/ }).click();
   await expect(page).toHaveURL(/customer/);
   await expect(page.getByText(unit.name, { exact: true }).last()).toBeVisible();
+  await expect(page.locator("#basket")).toBeInViewport();
+  await page.keyboard.press("Home");
+  await page.getByRole("link", { name: "View basket" }).click();
+  await expect(page.locator("#basket")).toBeInViewport();
   await page.getByRole("button", { name: /checkout|check out/i }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Place order" }).click();
+  const keys: string[] = [];
+  await page.route("**/api/orders", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    keys.push(route.request().headers()["idempotency-key"]);
+    if (keys.length > 1) return route.continue();
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.abort("failed");
+  });
+  const place = page.getByRole("dialog").getByRole("button", { name: "Place order" });
+  await place.click();
+  await expect(page.getByRole("dialog")).toContainText(/failed to fetch|response was lost/i);
+  await place.click();
+  await expect.poll(() => keys.length).toBe(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
   await expect(page.getByText("payment pending", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".shopper-order-list .status").first()).toBeVisible();
+  await page.reload();
+  const basket = page.locator("#basket");
+  await expect(basket.getByRole("button", { name: "Resume order" })).toBeVisible();
+  await expect(basket.getByRole("button", { name: "Ready to checkout" })).toHaveCount(0);
+  await basket.getByRole("button", { name: "Resume order" }).click();
+  await expect(page.getByRole("dialog")).toContainText("payment pending");
+  await page.keyboard.press("Escape");
   const orders = await page.request.get("/api/orders");
   const orderRows: { id: string; status: string }[] = await orders.json();
   const order = orderRows.find((row) => row.status === "PAYMENT_PENDING");
   if (!order) throw new Error("Checkout must persist an order before cash settlement.");
   const staff = await store.newPage();
   await signIn(staff, "store@tapcart.local");
+  let unavailable = false;
+  await staff.route("**/api/orders", async (route) => {
+    if (unavailable) return route.fulfill({ status: 503, json: { error: "Refresh failed" } });
+    const response = await route.fetch();
+    const rows = await response.json();
+    const active = rows.find((row: { id: string }) => row.id === order.id);
+    await route.fulfill({
+      response,
+      json: [
+        active,
+        { ...active, id: crypto.randomUUID(), paymentMethod: "CARD", customerName: "Card shopper" },
+        {
+          ...active,
+          id: crypto.randomUUID(),
+          checkoutProtectedUntil: null,
+          customerName: "Expired shopper",
+        },
+      ],
+    });
+  });
+  await staff.goto("/store/desk");
+  await expect(staff.getByText("1 waiting", { exact: true })).toBeVisible();
+  await expect(staff.getByText(/Collect by/)).toBeVisible();
+  await expect(staff.getByText(/Card shopper|Expired shopper/)).toHaveCount(0);
+  unavailable = true;
+  await expect(staff.getByText("Refresh failed")).toBeVisible();
+  await expect(staff.getByRole("button", { name: "Payment received" })).toHaveCount(0);
+  await staff.unroute("**/api/orders");
   await staff.goto(`/store/orders?order=${order.id}`);
   await staff.getByRole("button", { name: "Confirm payment received" }).click();
   await expect(staff.getByRole("dialog").getByText("completed", { exact: true })).toBeVisible();
@@ -88,14 +155,75 @@ test("shopper reserves an exact unit, checks out at desk, and staff settles it",
   await store.close();
 });
 
-test("administrator can review pending store registration", async ({ page }) => {
+test("administrator approves a second store and the shopper checks out one store at a time", async ({
+  page,
+  browser,
+}) => {
   await signIn(page, "admin@tapcart.local");
   await expect(page).toHaveURL(/admin/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const approve = page.getByRole("button", { name: "Approve store", exact: true }).first();
   await expect(approve).toBeVisible();
+  const approval = page.waitForResponse((r) => r.url().endsWith("/approval"));
   await approve.click();
   await expect(page.getByRole("status")).toContainText(/approved/);
+  const store = await (await approval).json();
+  const { csrfToken } = await (await page.request.get("/api/auth/session")).json();
+  async function post(path: string, data: object) {
+    const r = await page.request.post("/api/" + path, {
+      headers: {
+        Origin: new URL(page.url()).origin,
+        "X-CSRF-Token": csrfToken,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      data,
+    });
+    expect(r.ok()).toBeTruthy();
+    return r.json();
+  }
+  const product = await post("products", {
+    name: "Orchard pears",
+    sku: "PEAR",
+    priceCents: 29500,
+    storeId: store.id,
+  });
+  const { units } = await post("units", { productId: product.id, quantity: 1 });
+  const shopper = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  await signIn(shopper, "shopper@tapcart.local");
+  const rows = await (await shopper.request.get("/api/units")).json();
+  const first = rows.find(
+    (u: { storeId: string; status: string }) => u.storeId !== store.id && u.status === "AVAILABLE",
+  );
+  for (const { id } of [first, units[0]]) {
+    await shopper.goto("/u/" + id);
+    await shopper.getByRole("button", { name: /Reserve this item/ }).click();
+    await expect(shopper).toHaveURL(/customer/);
+  }
+  const basket = shopper.locator("#basket");
+  await expect(basket.getByRole("button", { name: "Ready to checkout" })).toHaveCount(2);
+  await basket
+    .getByRole("region", { name: store.name })
+    .getByRole("button", { name: "Ready to checkout" })
+    .click();
+  const modal = shopper.getByRole("dialog");
+  await expect(modal).toContainText("Orchard pears");
+  await expect(modal).not.toContainText(first.name);
+  await modal.getByText("Development simulator").click();
+  const request = shopper.waitForRequest(
+    (r) => r.url().endsWith("/api/orders") && r.method() === "POST",
+  );
+  await modal.getByRole("button", { name: "Place order" }).click();
+  expect((await request).postDataJSON()).toMatchObject({
+    expectedTotalCents: 29500,
+    items: [{ unitId: units[0].id, expectedPriceCents: 29500 }],
+  });
+  await modal.getByRole("button", { name: "Simulate failure" }).click();
+  await expect(modal).toContainText("payment failed");
+  await shopper.keyboard.press("Escape");
+  await expect(basket.getByRole("button", { name: "Ready to checkout" })).toHaveCount(1);
+  await expect(basket).toContainText(first.name);
+  await expect(basket.getByRole("button", { name: "Resume order" })).toHaveCount(0);
+  await shopper.close();
 });
 
 test("customer registration and local accessibility checks", async ({ page }) => {
@@ -114,23 +242,47 @@ test("customer registration and local accessibility checks", async ({ page }) =>
   expect(store.violations).toEqual([]);
 });
 
-test("landing page runs white to black and leads into registration", async ({ page }) => {
+test("landing demo explains a hold, completes locally and leads into registration", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Exactly once");
-  const tones = await page.evaluate(() => ({
-    top: getComputedStyle(document.querySelector(".lp")!).backgroundColor,
-    bottom: getComputedStyle(document.querySelector(".lp-black")!).backgroundColor,
-  }));
-  expect(tones).toEqual({ top: "rgb(255, 255, 255)", bottom: "rgb(0, 0, 0)" });
-  await page.locator("#protocol").scrollIntoViewIfNeeded();
-  await expect(page.locator(".race-log p")).toContainText("1 row updated", { timeout: 5000 });
-  const scan = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Tap the tag");
+  for (const selector of [".garment", ".tag-card", ".lp-account .button", ".lp-pricing article"]) {
+    await expect(page.locator(selector).first()).toHaveCSS("border-top-left-radius", "0px");
+  }
+  await expect(page.locator(".hotspot")).toHaveCSS("border-top-left-radius", "50%");
+  const writes: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST") writes.push(r.url());
+  });
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  const demo = page.getByRole("dialog");
+  await expect(demo).toHaveCSS("border-top-left-radius", "0px");
+  await expect(demo).toContainText("available");
+  await demo.getByRole("button", { name: "Reserve item" }).click();
+  await expect(demo).toContainText("reserved");
+  await demo.getByRole("button", { name: "Simulate payment" }).click();
+  await expect(demo).toContainText("sold");
+  await page.keyboard.press("Escape");
+  await expect(demo).toBeHidden();
+  expect(writes).toEqual([]);
+  const scan = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
   expect(scan.violations).toEqual([]);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole("link", { name: "Start free" }).first().click();
+  const toggle = page.getByRole("button", { name: "Open menu" });
+  await toggle.click();
+  await expect(page.getByRole("button", { name: "Product", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await page.getByRole("link", { name: "Pricing", exact: true }).first().click();
+  await expect(page).toHaveURL(/#pricing/);
+  await page.getByRole("link", { name: "Get started free" }).first().click();
   await expect(page).toHaveURL(/register/);
   expect(errors).toEqual([]);
 });
@@ -185,4 +337,19 @@ test("workspace: palette, theme, reports, desk, labels and a teammate invitation
   await teammate.close();
   expect(errors).toEqual([]);
   await context.close();
+});
+
+test("store identity follows a saved rename", async ({ page }) => {
+  await signIn(page, "store@tapcart.local");
+  await page.goto("/store/settings");
+  const name = page.getByLabel("Store name", { exact: true });
+  const original = await name.inputValue();
+  const save = page.getByRole("button", { name: "Save changes" });
+  const title = page.locator(".crumb");
+  await name.fill("Corner Store");
+  await save.click();
+  await expect(title).toContainText("Corner Store");
+  await name.fill(original);
+  await save.click();
+  await expect(title).toContainText(original);
 });

@@ -1,7 +1,15 @@
 import { Select } from "./select";
 import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Search, Sparkles, Upload, RefreshCw } from "lucide-react";
+import {
+  Search,
+  MessageSquareText,
+  ChartSpline,
+  ScanText,
+  TriangleAlert,
+  Upload,
+  RefreshCw,
+} from "lucide-react";
 import { useAuth } from "./App";
 import { api, write, useData, message, money, dateTime, type Store, type Product } from "./api";
 import {
@@ -48,12 +56,12 @@ export function IntelligenceLab() {
   const path: Path = (url) =>
     `${url}${url.includes("?") ? "&" : "?"}storeId=${encodeURIComponent(storeId)}`;
   const tabs = [
-    ["forecasts", "Replenishment"],
-    ["invoices", "Invoice review"],
-    ["search", "Catalog search"],
-    ["alerts", "Anomalies"],
-    ["assistant", "Assistant"],
-  ];
+    ["forecasts", "Replenishment", ChartSpline],
+    ["invoices", "Invoice review", ScanText],
+    ["search", "Catalog search", Search],
+    ["alerts", "Anomalies", TriangleAlert],
+    ["assistant", "Assistant", MessageSquareText],
+  ] as const;
   return (
     <>
       <PageTitle
@@ -83,7 +91,7 @@ export function IntelligenceLab() {
         </label>
       )}
       <nav className="lab-tabs" aria-label="Intelligence tools">
-        {tabs.map(([id, label]) => (
+        {tabs.map(([id, label, Icon]) => (
           <button
             key={id}
             className={tab === id ? "active" : ""}
@@ -94,7 +102,7 @@ export function IntelligenceLab() {
               setParams(next);
             }}
           >
-            {label}
+            <Icon size={16} /> {label}
           </button>
         ))}
       </nav>
@@ -120,7 +128,7 @@ function Forecasts({ path }: { path: Path }) {
   return (
     <>
       <Panel>
-        <div className="panel-heading">
+        <div className="panel-head">
           <div>
             <h2>Replenishment forecast</h2>
             <p>
@@ -138,7 +146,7 @@ function Forecasts({ path }: { path: Path }) {
         ) : data.loading && !data.data ? (
           <Loading />
         ) : data.data?.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -424,7 +432,7 @@ function InvoiceReview({ path }: { path: Path }) {
       </Panel>
       {selected && (
         <Panel>
-          <div className="panel-heading">
+          <div className="panel-head">
             <div>
               <h2>Review extracted lines</h2>
               <p>
@@ -470,7 +478,7 @@ function InvoiceReview({ path }: { path: Path }) {
               </Select>
             </label>
           </div>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -596,7 +604,7 @@ function InvoiceReview({ path }: { path: Path }) {
         ) : history.loading && !history.data ? (
           <Loading />
         ) : history.data?.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -681,7 +689,7 @@ function CatalogSearch({ path }: { path: Path }) {
             Mode: {result.mode} · {result.results.length} matches
           </p>
           {result.results.length ? (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table>
                 <thead>
                   <tr>
@@ -768,7 +776,7 @@ function Alerts({ path }: { path: Path }) {
   return (
     <>
       <Panel>
-        <div className="panel-heading">
+        <div className="panel-head">
           <div>
             <h2>Operational anomalies</h2>
             <p>
@@ -790,7 +798,7 @@ function Alerts({ path }: { path: Path }) {
           <div className="lab-alerts">
             {alerts.data.map((a) => (
               <article key={a.id}>
-                <div className="panel-heading">
+                <div className="panel-head">
                   <h3>{a.title}</h3>
                   <Status value={a.status} />
                 </div>
@@ -893,7 +901,7 @@ function Assistant({ path }: { path: Path }) {
           />
         </label>
         <Button type="submit" busy={busy}>
-          <Sparkles size={16} />
+          <MessageSquareText size={16} />
           Ask store assistant
         </Button>
       </form>

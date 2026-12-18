@@ -132,8 +132,6 @@ export async function deliverNotificationBatch(
   let delivered = 0;
   for (let index = 0; index < Math.min(limit, 100) && !shouldStop(); index++) {
     const claimToken = uuid();
-    // Claim only the message about to be sent, so time spent sending earlier messages
-    // cannot expire the leases of messages still waiting in this process.
     const row = (
       await db.query(
         `WITH claim AS (SELECT id FROM notification_message WHERE ((status IN ('PENDING','RETRY') AND available_at<=now()) OR (status='PROCESSING' AND claimed_at<now()-interval '5 minutes')) AND attempts<6 ORDER BY available_at FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE notification_message m SET status='PROCESSING',claimed_at=now(),claim_token=$1,attempts=attempts+1 FROM claim WHERE m.id=claim.id RETURNING m.*`,
@@ -156,14 +154,12 @@ export async function deliverNotificationBatch(
         [row.id, claimToken, provider ? "SENT" : "CAPTURED"],
       );
     } catch {
-      // Provider errors can contain credentials or full message text; retain a safe category only.
       await db.query(
         "UPDATE notification_message SET status=CASE WHEN attempts>=6 THEN 'FAILED' ELSE 'RETRY' END,last_error='Delivery provider failed or is unavailable.',available_at=now()+(LEAST(3600,power(2,attempts)*30)*interval '1 second'),claim_token=NULL WHERE id=$1 AND claim_token=$2",
         [row.id, claimToken],
       );
     }
   }
-  // A worker crash on the final attempt must not leave a permanent processing state.
   await db.query(
     "UPDATE notification_message SET status='FAILED',last_error='Delivery lease expired after final attempt.',claim_token=NULL WHERE status='PROCESSING' AND attempts>=6 AND claimed_at<now()-interval '5 minutes'",
   );

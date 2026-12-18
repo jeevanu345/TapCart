@@ -83,7 +83,8 @@ label > .select-field {
 }
 .select-option[data-state="checked"] {
   font-weight: 600;
-  background: var(--surface-2);
+  color: var(--brand);
+  background: var(--tint);
 }
 .select-option[data-highlighted] {
   background: var(--surface-3);
@@ -111,7 +112,7 @@ label > .select-field {
   font-size: 12px;
   color: var(--ink-2);
 }
-/* Keep native submission, validation and reset semantics without showing an OS popup. */
+
 .select-field > .select-native {
   position: absolute;
   left: 0;

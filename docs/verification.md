@@ -1,5 +1,13 @@
 # Verification record
 
+## Retail redesign and checkout recovery, 18 December 2026
+
+The current [interface guide](../DESIGN.md) supersedes earlier corner and typography decisions. Browser checks covered 32 routes at 320, 375, 900 and 1280 pixels, including both themes across the suite. The mobile inventory file input is intentionally hidden from view. Automated accessibility checks supplemented keyboard and layout checks.
+
+On a dedicated local PostgreSQL database, `npm run check` passed formatting, lint, TypeScript, 150 tests in 19 files and the production build. All 15 Playwright journeys passed in installed Chrome using a separate test server on port 4279. They include a dropped checkout response, idempotent retry, reopening an order after reload, two stores in one basket, desk payment, stale cash prompts after a failed refresh and simulated payment failure. The seeded order list required two order queries after batching, down from 209.
+
+[Research evidence and reproduction steps](../research/evidence/README.md) cover the bounded TLC run, service and SQL contention runs and 12 PostgreSQL fault scenarios. No physical NFC device, live payment or publication status was verified.
+
 ## Shared menus and focused forms, 7 November 2026
 
 Every visible select across inventory, tags, orders, purchasing, coupons, intelligence, team settings and shopper browsing now uses the same monochrome Radix Select surface. Category suggestions use a matching editable popover. Hidden native controls retain submission, required-field validation, disabled omission and reset behavior. Background controls are inert while a menu is open, including inside dialogs; closing restores focus. The shared primitive is based on [Radix Select](https://www.radix-ui.com/primitives/docs/components/select); explicit inert handling also addresses the background-focus issue described in [Radix issue 1927](https://github.com/radix-ui/primitives/issues/1927).

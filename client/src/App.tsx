@@ -47,6 +47,9 @@ interface AuthContextValue {
 }
 const AuthContext = createContext<AuthContextValue>({ user: null, refresh: session });
 export const useAuth = () => useContext(AuthContext);
+export const StoreContext = createContext<{ name?: string; reload: () => void } | undefined>(
+  undefined,
+);
 export function App() {
   const [auth, setAuth] = useState<Session | null>(null);
   const [error, setError] = useState("");
@@ -188,6 +191,11 @@ function RequireStaff({ children, admin = false }: { children: React.ReactNode; 
     const store = membership.data?.find((value) => value.id === user.storeId);
     if (store && store.status !== "APPROVED")
       return <PendingStore store={store} reload={membership.reload} />;
+    return (
+      <StoreContext.Provider value={{ name: store?.name, reload: membership.reload }}>
+        {children}
+      </StoreContext.Provider>
+    );
   }
   return children;
 }

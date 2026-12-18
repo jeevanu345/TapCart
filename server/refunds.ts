@@ -42,7 +42,6 @@ const refundSchema = z.object({
   }),
 });
 
-// Accept only authenticated provider retrievals or signature-verified webhook objects.
 export async function applyStripeRefund(db: Database, value: unknown) {
   const refund = refundSchema.parse(value);
   const paymentIntent =

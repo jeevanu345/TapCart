@@ -19,7 +19,7 @@ import type { Auth } from "../../server/types.js";
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl || !new URL(databaseUrl).pathname.toLowerCase().includes("test"))
   throw new Error("TEST_DATABASE_URL must name an isolated test database.");
-describe("Eleven independent PostgreSQL fault and model-trace scenarios", () => {
+describe("Twelve independent PostgreSQL fault and model-trace scenarios", () => {
   const schema = `fault_${randomUUID().replaceAll("-", "")}`,
     root = createDatabase(databaseUrl!);
   let db: Database, auth: Auth, other: Auth, unitId: string, storeId: string;
@@ -281,5 +281,57 @@ describe("Eleven independent PostgreSQL fault and model-trace scenarios", () => 
       (await db.query("SELECT last_counter FROM nfc_tag WHERE unit_id=$1", [unitId])).rows[0]
         .last_counter,
     ).toBe(61);
+  });
+  it("F12 rolls back a partial sale when a second unit expires, changes owner and late payment is retried", async () => {
+    const extra = randomUUID();
+    await db.query(
+      "INSERT INTO inventory_unit(id,store_id,product_id,staff_code) SELECT $1,store_id,product_id,$1::uuid::text FROM inventory_unit WHERE id=$2",
+      [extra, unitId],
+    );
+    const ids = [unitId, extra].sort();
+    const items = await Promise.all(
+      ids.map(async (id) => {
+        const held = (await db.transaction((c) => reserve(c, auth, { unitId: id, version: 0 })))
+          .body as { reservationId: string; version: number };
+        return { unitId: id, reservationId: held.reservationId, version: held.version };
+      }),
+    );
+    const { id } = (await db.transaction((c) => checkout(c, auth, { method: "CARD", items })))
+      .body as { id: string };
+    const lost = ids[1]!;
+    await db.query(
+      "UPDATE inventory_unit SET reserved_until=now()-interval '1 minute',checkout_protected_until=now()-interval '1 second' WHERE id=$1",
+      [lost],
+    );
+    await Promise.all([expireReservations(db), expireReservations(db)]);
+    await db.transaction((c) => reserve(c, other, { unitId: lost, version: 3 }));
+    const settle = () =>
+      db.transaction((c) => recordPayment(c, id, "late:" + id, "SUCCEEDED", "TEST_PROVIDER"));
+    const results = await Promise.all([settle(), settle()]);
+    for (const result of results)
+      expect(result.body).toMatchObject({ status: "REFUND_PENDING", refundDueCents: 200 });
+    expect(
+      (
+        await db.query(
+          "SELECT owner_session_id,status,version FROM inventory_unit WHERE id=ANY($1::uuid[]) ORDER BY id",
+          [ids],
+        )
+      ).rows,
+    ).toEqual([
+      { owner_session_id: auth.sessionId, status: "RESERVED", version: "2" },
+      { owner_session_id: other.sessionId, status: "RESERVED", version: "4" },
+    ]);
+    expect((await db.query("SELECT 1 FROM unit_sale WHERE order_id=$1", [id])).rowCount).toBe(0);
+    expect(
+      (
+        await db.query(
+          "SELECT 1 FROM outbox WHERE event_type='RefundRequired' AND aggregate_id=$1",
+          [id],
+        )
+      ).rowCount,
+    ).toBe(1);
+    expect((await db.query("SELECT 1 FROM payment_event WHERE order_id=$1", [id])).rowCount).toBe(
+      1,
+    );
   });
 });

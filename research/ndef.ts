@@ -1,6 +1,5 @@
 import { pathToFileURL } from "node:url";
 
-/** NDEF URI record plus Type 2 NDEF TLV and terminator; excludes tag CC/reserved bytes. */
 export function ndefUriSize(uri: string, capacity = 144) {
   if (!Number.isSafeInteger(capacity) || capacity < 0) throw new Error("Invalid tag capacity");
   const parsed = new URL(uri);

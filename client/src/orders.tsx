@@ -1,7 +1,10 @@
+import { deskPayable, liveHold, useOrderFeed } from "./checkout";
 import { Select } from "./select";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
+  ShoppingBag,
+  IndianRupee,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -38,8 +41,20 @@ import {
   useNotify,
 } from "./ui";
 import { useAuth } from "./App";
+async function confirmCash(order: Order) {
+  if (!deskPayable(order)) throw new Error("Checkout protection ended. Do not collect payment.");
+  const result = await write<Order>(
+    `/orders/${order.id}/confirm-payment`,
+    {},
+    "POST",
+    crypto.randomUUID(),
+  );
+  if (result.status !== "COMPLETED")
+    throw new Error("Review this payment in Orders before collecting any more money.");
+  return `${shortId(order.id)} settled. Payment recorded.`;
+}
 export function Desk() {
-  const orders = useData<Order[]>("/orders");
+  const orders = useOrderFeed(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [lookup, setLookup] = useState("");
   const [lookupError, setLookupError] = useState("");
@@ -47,19 +62,14 @@ export function Desk() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const notify = useNotify();
-  useEffect(() => {
-    const interval = setInterval(orders.reload, 5000);
-    return () => clearInterval(interval);
-  }, [orders.reload]);
-  const queue = (orders.data || []).filter((order) => order.status === "PAYMENT_PENDING");
+  const queue = (orders.data || []).filter(deskPayable);
   const refunds = (orders.data || []).filter((order) => order.status === "REFUND_PENDING");
   const open = (orders.data || []).find((order) => order.id === selected);
   async function settle(order: Order) {
     setBusy(order.id);
     setError("");
     try {
-      await write(`/orders/${order.id}/confirm-payment`, {}, "POST", crypto.randomUUID());
-      notify(`${shortId(order.id)} settled. Payment recorded.`);
+      notify(await confirmCash(order));
       orders.reload();
     } catch (e) {
       setError(message(e));
@@ -90,7 +100,7 @@ export function Desk() {
     <>
       <PageTitle
         title="Desk"
-        description="Orders waiting on payment. This queue refreshes by itself."
+        description="Collect in-person payments before the time shown. This queue refreshes every five seconds."
       />
       {error && <ErrorState error={error} />}
       <div className="desk-grid">
@@ -110,18 +120,15 @@ export function Desk() {
                     <strong>{order.customerName}</strong>
                     <small>
                       {shortId(order.id)} · {order.items.length} unit
-                      {order.items.length === 1 ? "" : "s"} · {dateTime(order.createdAt)}
+                      {order.items.length === 1 ? "" : "s"} · Collect by{" "}
+                      {dateTime(order.checkoutProtectedUntil!)}
                     </small>
                   </button>
                   <strong className="desk-amount">{money(order.totalCents)}</strong>
-                  {order.paymentMethod === "DESK" ? (
-                    <Button busy={busy === order.id} onClick={() => settle(order)}>
-                      <Check size={15} />
-                      Payment received
-                    </Button>
-                  ) : (
-                    <span className="muted">Paying by card</span>
-                  )}
+                  <Button busy={busy === order.id} onClick={() => settle(order)}>
+                    <Check size={15} />
+                    Payment received
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -181,7 +188,7 @@ export function Desk() {
   );
 }
 const STAGES = ["PAYMENT_PENDING", "PAID", "COMPLETED"];
-/** Payment state machine from the protocol, shown as it actually moved. */
+
 function OrderTimeline({ order }: { order: Order }) {
   const branch = ["PAYMENT_FAILED", "REFUND_PENDING", "REFUNDED"].includes(order.status);
   const reached = branch
@@ -222,12 +229,13 @@ function OrderTimeline({ order }: { order: Order }) {
   );
 }
 export function Orders() {
-  const orders = useData<Order[]>("/orders");
+  const orders = useOrderFeed();
   const [query, setQuery] = useState("");
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState(params.get("status") || "all");
   const selected = (orders.data || []).find((order) => order.id === params.get("order"));
   const pending = (orders.data || []).filter((order) => order.status === "PAYMENT_PENDING");
+  const desk = pending.filter(deskPayable);
   const completed = (orders.data || []).filter((order) => order.status === "COMPLETED");
   const list = (orders.data || []).filter(
     (order) =>
@@ -266,22 +274,31 @@ export function Orders() {
       />
       <div className="metric-strip three">
         <div>
-          <span>Total orders</span>
+          <span>
+            <ShoppingBag size={16} />
+            Total orders
+          </span>
           <strong>{orders.data?.length || 0}</strong>
         </div>
         <div>
-          <span>Awaiting payment</span>
+          <span>
+            <Clock3 size={16} />
+            Awaiting payment
+          </span>
           <strong>{pending.length}</strong>
         </div>
         <div>
-          <span>Completed revenue</span>
+          <span>
+            <IndianRupee size={16} />
+            Completed revenue
+          </span>
           <strong>{money(completed.reduce((sum, order) => sum + order.totalCents, 0))}</strong>
         </div>
       </div>
-      {pending.length > 0 && (
+      {desk.length > 0 && (
         <Link to="/store/desk" className="next-action">
           <strong>
-            {pending.length} {pending.length === 1 ? "order is" : "orders are"} waiting for payment
+            {desk.length} {desk.length === 1 ? "order is" : "orders are"} waiting at the desk
           </strong>
           <span>Open the desk</span>
           <ArrowRight size={16} />
@@ -317,7 +334,7 @@ export function Orders() {
           <ErrorState error={orders.error} retry={orders.reload} />
         ) : list.length ? (
           <div className="table-wrap">
-            <table>
+            <table className="orders-table">
               <thead>
                 <tr>
                   <th>Order</th>
@@ -341,7 +358,7 @@ export function Orders() {
                       <small>{date(order.createdAt)}</small>
                     </td>
                     <td>{order.customerName}</td>
-                    <td>{order.items.length}</td>
+                    <td data-caption="Items">{order.items.length}</td>
                     <td className="number">{money(order.totalCents)}</td>
                     <td>
                       {order.paymentMethod === "DESK"
@@ -406,12 +423,19 @@ export function OrderDetails({
   const [error, setError] = useState("");
   const [returnItem, setReturnItem] = useState<OrderItem | null>(null);
   const notify = useNotify();
+  useEffect(() => {
+    if (!liveHold(order)) return;
+    const timeout = setTimeout(
+      onChange,
+      Math.max(0, Date.parse(order.checkoutProtectedUntil) - Date.now()) + 250,
+    );
+    return () => clearTimeout(timeout);
+  }, [order.checkoutProtectedUntil, onChange]);
   async function confirm() {
     setBusy(true);
     setError("");
     try {
-      await write(`/orders/${order.id}/confirm-payment`, {}, "POST", crypto.randomUUID());
-      notify("Payment confirmed. The order is complete.");
+      notify(await confirmCash(order));
       onChange();
     } catch (e) {
       setError(message(e));
@@ -459,9 +483,17 @@ export function OrderDetails({
       {order.status === "PAYMENT_PENDING" && (
         <div className="inline-info">
           <Clock3 size={17} />
-          {customer
-            ? "Your order is waiting for payment. Please visit the store desk."
-            : "Confirm only after you have received the payment at your desk."}
+          {!liveHold(order)
+            ? customer
+              ? "Your hold has ended. Check with the store before paying again."
+              : "The hold has ended. Do not collect payment."
+            : order.paymentMethod === "DESK"
+              ? customer
+                ? `Pay at the store desk by ${dateTime(order.checkoutProtectedUntil)}.`
+                : `Collect by ${dateTime(order.checkoutProtectedUntil)}. Confirm only after receiving payment.`
+              : order.paymentMethod === "CARD"
+                ? "Awaiting confirmation from the card provider."
+                : "Awaiting a simulated payment. No money will be charged."}
         </div>
       )}
       {order.status === "PAYMENT_FAILED" && (
@@ -517,7 +549,7 @@ export function OrderDetails({
           <ReceiptText size={16} />
           View receipt
         </Link>
-        {!customer && order.status === "PAYMENT_PENDING" && order.paymentMethod === "DESK" && (
+        {!customer && deskPayable(order) && (
           <Button busy={busy} onClick={confirm}>
             <Check size={16} />
             Confirm payment received

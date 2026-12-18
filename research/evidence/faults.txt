@@ -1,0 +1,20 @@
+
+ RUN  v4.1.12 .
+
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F1 replays a committed reservation after a lost response 13ms
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F2 serializes concurrent identical keys to one reservation event 7ms
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F3 rejects a changed request behind the original idempotency key 5ms
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F4 rolls back checkout protection and order on a process exception 6ms
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F5 rolls back callback/finalization interruption and safely retries 10ms
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F6 distinct duplicate settlement notifications produce one unit sale 13ms
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F7 replays the model rebinding counterexample and rejects the second active checkout 5ms
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F8 competing expiry retries emit exactly one expiry event 3ms
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F9 replays the model owner-guard counterexample and rejects foreign release 3ms
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F10 return and resale use separate epochs despite an old payment replay 11ms
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F11 atomic SDM counter CAS accepts one winner and rolls back failed inventory attempts 10ms
+ ✓ |0| research/faults/protocol.test.ts > Twelve independent PostgreSQL fault and model-trace scenarios > F12 rolls back a partial sale when a second unit expires, changes owner and late payment is retried 11ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  16:23:15
+   Duration  388ms (transform 55ms, setup 0ms, import 88ms, tests 193ms, environment 0ms)

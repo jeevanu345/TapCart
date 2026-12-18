@@ -62,8 +62,7 @@ type SelectProps = Omit<
   required?: boolean;
 };
 const emptyValue = "__tapcart_empty_option__";
-/** App-styled picker with Radix keyboard/focus behavior and a real native form value.
- * Native options are accepted as data so all catalog/tenant option lists keep one source of truth. */
+
 export function Select({
   children,
   value,
@@ -91,7 +90,6 @@ export function Select({
     restoreBackground.current?.();
     restoreBackground.current = undefined;
     if (!menu) return;
-    // Radix traps focus and hides siblings from AT; inert also blocks DOM focus.
     const background: Element[] = [];
     let branch: Element = menu;
     while (branch.parentElement && branch !== document.body) {
@@ -127,7 +125,6 @@ export function Select({
     if (!owner) return;
     const reset = (event: Event) => {
       resetting.current = true;
-      // Run after all reset listeners so a canceled reset leaves both displays untouched.
       queueMicrotask(() => {
         resetting.current = false;
         if (event.defaultPrevented) return;

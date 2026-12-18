@@ -4,6 +4,9 @@ import { NfcTools } from "./nfc";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
+  Package,
+  Boxes,
+  TriangleAlert,
   ArrowDown,
   ArrowRight,
   ArrowUp,
@@ -277,15 +280,24 @@ export function Inventory() {
       />
       <div className="metric-strip three">
         <div>
-          <span>Products</span>
+          <span>
+            <Package size={16} />
+            Products
+          </span>
           <strong>{list.length}</strong>
         </div>
         <div>
-          <span>Available units</span>
+          <span>
+            <Boxes size={16} />
+            Available units
+          </span>
           <strong>{list.reduce((sum, product) => sum + product.available, 0)}</strong>
         </div>
         <div>
-          <span>At or below {threshold} units</span>
+          <span>
+            <TriangleAlert size={16} />
+            At or below {threshold} units
+          </span>
           <strong>{list.filter((product) => product.available <= threshold).length}</strong>
         </div>
       </div>
@@ -376,10 +388,10 @@ export function Inventory() {
                       <span className="category-label">{product.category}</span>
                     </td>
                     <td className="number">{money(product.priceCents)}</td>
-                    <td>
+                    <td data-caption="Available">
                       <strong>{product.available}</strong>
                     </td>
-                    <td>{product.reserved}</td>
+                    <td data-caption="Reserved">{product.reserved}</td>
                     <td>
                       <Status
                         value={
@@ -710,7 +722,7 @@ export function Tags() {
     try {
       localStorage.setItem("tapcart.tags-exported", "1");
     } catch {
-      // The setup checklist simply keeps this step open when storage is blocked.
+      return;
     }
   }
   function printLabels() {
@@ -940,7 +952,7 @@ export function UnitHistory({ unit, onClose }: { unit: Unit; onClose: () => void
     </Modal>
   );
 }
-/** Printable sheet of QR labels. QR is the fallback carrier for phones or tags without NFC. */
+
 export function Labels() {
   const units = useData<Unit[]>("/units");
   const [codes, setCodes] = useState<Record<string, string>>({});

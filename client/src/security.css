@@ -75,8 +75,8 @@
   border-radius: var(--radius-round);
 }
 .security-state.is-enabled {
-  color: var(--ink);
-  background: var(--surface-2);
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 8%, var(--surface));
 }
 .security-state.is-enabled > span {
   background: currentColor;

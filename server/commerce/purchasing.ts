@@ -122,7 +122,6 @@ export async function receivePurchase(
   orderId: string,
   input: z.infer<typeof receiptSchema>,
 ) {
-  // Store-before-order locking serializes inventory plan capacity with catalog stock creation.
   const store = (await client.query("SELECT plan FROM store WHERE id=$1 FOR UPDATE", [storeId]))
     .rows[0];
   if (!store) throw new ApiError(404, "Store not found.");

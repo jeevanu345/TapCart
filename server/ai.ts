@@ -239,7 +239,7 @@ export function createAiRouter(db: Database) {
         answer = result.message.content;
         mode = "model";
       } catch {
-        // Deterministic evidence remains available when an optional model is offline.
+        mode = "local";
       }
     }
     res.json({

@@ -1,7 +1,8 @@
+import { groupBasket, liveHold } from "./checkout";
 import { Select } from "./select";
 import { tapProof, unitLink } from "./nfc-proof";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  ApiError,
   date,
   message,
   money,
@@ -55,7 +57,7 @@ interface NFCReader extends EventTarget {
 interface NFCConstructor {
   new (): NFCReader;
 }
-function ShopperHeader({ count = 0 }: { count?: number }) {
+function ShopperHeader({ count }: { count?: number }) {
   const { user, refresh } = useAuth();
   const navigate = useNavigate();
   const notify = useNotify();
@@ -68,13 +70,14 @@ function ShopperHeader({ count = 0 }: { count?: number }) {
         <ThemeToggle />
         {user ? (
           <>
-            <Link className="text-button" to="/account/security">
-              Account security
+            <Link className="text-button" aria-label="Account security" to="/account/security">
+              <ShieldCheck size={17} />
+              <span>Account security</span>
             </Link>
             <span className="shopper-name">{user.name.split(" ")[0]}</span>
             {user.role !== "CUSTOMER" && (
-              <Link className="text-button" to={homeFor(user)}>
-                Workspace
+              <Link className="text-button" aria-label="Workspace" to={homeFor(user)}>
+                <span>Workspace</span>
                 <ArrowUpRight size={14} />
               </Link>
             )}
@@ -101,9 +104,13 @@ function ShopperHeader({ count = 0 }: { count?: number }) {
             <ArrowRight size={15} />
           </Link>
         )}
-        <a href="#basket" className="basket-icon" aria-label={`Your basket, ${count} units`}>
+        <a
+          href={count === undefined ? "/customer#basket" : "#basket"}
+          className="basket-icon"
+          aria-label={count === undefined ? "Your basket" : `Your basket, ${count} units`}
+        >
           <ShoppingBag size={21} />
-          {count > 0 && <span>{count}</span>}
+          {count ? <span>{count}</span> : null}
         </a>
       </div>
     </header>
@@ -116,6 +123,12 @@ export function Shopper() {
   const stores = useData<Store[]>("/stores");
   const cart = useData<Unit[]>(user?.role === "CUSTOMER" ? "/cart" : null);
   const history = useData<Order[]>(user?.role === "CUSTOMER" ? "/orders" : null);
+  const { hash } = useLocation();
+  const ready = !!products.data && (user?.role !== "CUSTOMER" || !!cart.data);
+  useEffect(() => {
+    if (hash === "#basket" && ready)
+      document.getElementById("basket")?.scrollIntoView({ behavior: "instant", block: "nearest" });
+  }, [hash, ready]);
   const [storeId, setStoreId] = useState("all");
   const [query, setQuery] = useState("");
   const [semantic, setSemantic] = useState<{
@@ -146,8 +159,8 @@ export function Shopper() {
   const [preview, setPreview] = useState<Product | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [checkout, setCheckout] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [checkout, setCheckout] = useState<Unit[] | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<Pick<Order, "id" | "storeName"> | null>(null);
   const [allOrders, setAllOrders] = useState(false);
   const returnedOrderId = searchParams.get("order");
   useEffect(() => {
@@ -164,12 +177,17 @@ export function Shopper() {
         : `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase())),
   );
   const items = cart.data || [];
-  const total = items.reduce((sum, item) => sum + item.priceCents, 0);
+  const { pending, fresh } = groupBasket(items);
+  const storeName = (id: string) => stores.data?.find((store) => store.id === id)?.name || "Store";
+  function refreshBasket() {
+    cart.reload();
+    history.reload();
+  }
   useEffect(() => {
     if (!user || user.role !== "CUSTOMER") return;
-    const interval = setInterval(cart.reload, 30000);
+    const interval = setInterval(cart.reload, pending.size ? 5000 : 30000);
     return () => clearInterval(interval);
-  }, [user, cart.reload]);
+  }, [user, cart.reload, pending.size]);
   async function remove(unit: Unit) {
     if (!unit.reservationId) return;
     setBusy(true);
@@ -196,14 +214,25 @@ export function Shopper() {
       <main className="shopper-main">
         <div className="shopper-welcome">
           <div>
-            <h1>Tap the tag on anything you want.</h1>
-            <p>It's held for you the moment you tap, while you keep shopping.</p>
+            <h1>Shop in store</h1>
+            <p>Tap a tag to see the item, then reserve it while you shop.</p>
           </div>
           <Button onClick={() => setScanModal(true)}>
             <Radio size={16} />
             Open a product tag
           </Button>
         </div>
+        {items.length > 0 && (
+          <a href="#basket" className="quick-basket">
+            <ShoppingBag size={17} /> View basket ({items.length}){" "}
+            <strong>
+              {pending.size
+                ? `${pending.size} pending`
+                : money(items.reduce((sum, u) => sum + u.priceCents, 0))}
+            </strong>
+            <ArrowRight size={16} />
+          </a>
+        )}
         <div className="shopping-layout">
           <section className="shopper-catalog">
             <div className="catalog-heading">
@@ -314,50 +343,76 @@ export function Shopper() {
               <ErrorState error={cart.error} retry={cart.reload} />
             ) : items.length ? (
               <>
-                <div className="basket-items">
-                  {items.map((unit) => (
-                    <div className="basket-item" key={unit.id}>
-                      <ProductArt
-                        category={unit.category}
-                        name={unit.name}
-                        imageUrl={unit.imageUrl}
-                        small
-                      />
-                      <div>
-                        <strong>{unit.name}</strong>
-                        <small>{unit.staffCode} · 1 unit</small>
-                        <LeaseTimer until={unit.reservedUntil ?? null} onExpire={cart.reload} />
-                      </div>
-                      <div>
-                        <strong>{money(unit.priceCents)}</strong>
-                        <button
-                          className="icon-button"
-                          disabled={
-                            busy ||
-                            !!(
-                              unit.checkoutProtectedUntil &&
-                              new Date(unit.checkoutProtectedUntil).getTime() > Date.now()
-                            )
-                          }
-                          aria-label={`Remove ${unit.name}`}
-                          onClick={() => remove(unit)}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="basket-total">
-                  <span>Subtotal</span>
-                  <strong>{money(total)}</strong>
-                </div>
-                <p className="basket-note">Held only for you until the timer ends.</p>
+                {[...pending].map(([id, units]) => (
+                  <section className="basket-payment" key={id}>
+                    <strong>{storeName(units[0].storeId)}</strong>
+                    <p>
+                      Order {shortId(id)} · {units.length} {units.length === 1 ? "item" : "items"}
+                    </p>
+                    <LeaseTimer
+                      until={units[0].checkoutProtectedUntil ?? null}
+                      onExpire={cart.reload}
+                      protectedOrder
+                    />
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        setSelectedOrder({ id, storeName: storeName(units[0].storeId) })
+                      }
+                    >
+                      Resume order <ArrowRight size={15} />
+                    </Button>
+                  </section>
+                ))}
+                {fresh.size > 1 && (
+                  <p className="basket-note">Each store has its own checkout and coupons.</p>
+                )}
                 {error && <ErrorState error={error} />}
-                <Button className="full-width" onClick={() => setCheckout(true)}>
-                  Ready to checkout
-                  <ArrowRight size={16} />
-                </Button>
+                {[...fresh].map(([id, units]) => (
+                  <section className="basket-group" key={id} aria-label={storeName(id)}>
+                    <h3>
+                      <StoreIcon size={16} />
+                      {storeName(id)}
+                    </h3>
+                    {units.map((unit) => (
+                      <div className="basket-item" key={unit.id}>
+                        <ProductArt
+                          category={unit.category}
+                          name={unit.name}
+                          imageUrl={unit.imageUrl}
+                          small
+                        />
+                        <div>
+                          <strong>{unit.name}</strong>
+                          <small>{unit.staffCode} · 1 unit</small>
+                          <LeaseTimer until={unit.reservedUntil ?? null} onExpire={cart.reload} />
+                        </div>
+                        <div>
+                          <strong>{money(unit.priceCents)}</strong>
+                          <button
+                            className="icon-button"
+                            disabled={busy}
+                            aria-label={`Remove ${unit.name}`}
+                            onClick={() => remove(unit)}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="basket-total">
+                      <span>Subtotal</span>
+                      <strong>{money(units.reduce((sum, u) => sum + u.priceCents, 0))}</strong>
+                    </div>
+                    <Button
+                      className="full-width"
+                      disabled={busy}
+                      onClick={() => setCheckout(units)}
+                    >
+                      Ready to checkout <ArrowRight size={16} />
+                    </Button>
+                  </section>
+                ))}
                 <Button variant="ghost" className="full-width" onClick={() => setScanModal(true)}>
                   <Radio size={15} />
                   Add another tagged item
@@ -417,10 +472,19 @@ export function Shopper() {
       {preview && <ProductPreview product={preview} onClose={() => setPreview(null)} />}{" "}
       {checkout && (
         <Checkout
-          items={items}
-          onClose={() => setCheckout(false)}
+          items={checkout}
+          storeName={storeName(checkout[0].storeId)}
+          onClose={() => {
+            setCheckout(null);
+            refreshBasket();
+          }}
+          onRecover={(reason) => {
+            setCheckout(null);
+            refreshBasket();
+            notify(reason);
+          }}
           onComplete={(order) => {
-            setCheckout(false);
+            setCheckout(null);
             setSelectedOrder(order);
             cart.reload();
             history.reload();
@@ -434,6 +498,7 @@ export function Shopper() {
           onClose={() => {
             setSelectedOrder(null);
             setSearchParams({});
+            refreshBasket();
           }}
         >
           <LiveOrder id={selectedOrder.id} />
@@ -442,14 +507,22 @@ export function Shopper() {
     </div>
   );
 }
-function LeaseTimer({ until, onExpire }: { until: string | null; onExpire?: () => void }) {
+function LeaseTimer({
+  until,
+  onExpire,
+  protectedOrder,
+}: {
+  until: string | null;
+  onExpire?: () => void;
+  protectedOrder?: boolean;
+}) {
   const [now, setNow] = useState(Date.now());
   const expired = useRef(false);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const seconds = Math.max(0, Math.floor(((until ? new Date(until).getTime() : now) - now) / 1000));
+  const seconds = Math.max(0, Math.ceil(((until ? new Date(until).getTime() : now) - now) / 1000));
   useEffect(() => {
     if (seconds === 0 && !expired.current) {
       expired.current = true;
@@ -460,8 +533,10 @@ function LeaseTimer({ until, onExpire }: { until: string | null; onExpire?: () =
     <span className={`lease ${seconds < 60 ? "urgent" : ""}`}>
       <Clock3 size={11} />
       {seconds > 0
-        ? `Held for ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
-        : "Reservation expired"}
+        ? `${protectedOrder ? "Checkout protected" : "Held"} for ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+        : protectedOrder
+          ? "Checking payment status…"
+          : "Reservation expired"}
     </span>
   );
 }
@@ -723,10 +798,14 @@ export function Scan() {
 }
 function Checkout({
   items,
+  storeName,
+  onRecover,
   onClose,
   onComplete,
 }: {
   items: Unit[];
+  storeName: string;
+  onRecover: (reason: string) => void;
   onClose: () => void;
   onComplete: (order: Order) => void;
 }) {
@@ -770,11 +849,16 @@ function Checkout({
       setQuoting(false);
     }
   }
+  const total = pricing?.totalCents ?? items.reduce((sum, u) => sum + u.priceCents, 0);
+  const previous = useRef("");
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
+      const signature = JSON.stringify([method, pricing?.couponCode, total]);
+      if (previous.current !== signature) key.current = crypto.randomUUID();
+      previous.current = signature;
       const order = await write<Order>(
         "/orders",
         {
@@ -782,8 +866,10 @@ function Checkout({
             unitId: unit.id,
             reservationId: unit.reservationId,
             version: unit.version,
+            expectedPriceCents: unit.priceCents,
           })),
           method,
+          expectedTotalCents: total,
           couponCode: pricing?.couponCode || undefined,
         },
         "POST",
@@ -791,7 +877,15 @@ function Checkout({
       );
       onComplete(order);
     } catch (e) {
-      setError(message(e));
+      if (e instanceof ApiError && e.status === 409) {
+        onRecover(e.message);
+        return;
+      }
+      setError(
+        e instanceof TypeError
+          ? "The response was lost. Retry this order or close checkout to check your basket."
+          : message(e),
+      );
     } finally {
       setBusy(false);
     }
@@ -799,7 +893,7 @@ function Checkout({
   return (
     <Modal
       title="Checkout"
-      description="Review your items and choose how to pay."
+      description={storeName + " · Review your items and choose how to pay."}
       onClose={onClose}
     >
       <form className="form-stack" onSubmit={submit}>
@@ -823,7 +917,6 @@ function Checkout({
             onChange={(event) => {
               setCouponCode(event.target.value);
               setPricing(null);
-              key.current = crypto.randomUUID();
             }}
             placeholder="Enter a store coupon"
           />
@@ -842,7 +935,7 @@ function Checkout({
             {money(pricing.subtotalCents)}.
           </p>
         )}
-        <fieldset className="payment-options">
+        <fieldset className="payment-options" disabled={busy || quoting}>
           <legend>Payment method</legend>
           <label className={method === "DESK" ? "selected" : ""}>
             <input
@@ -858,23 +951,22 @@ function Checkout({
               <small>Your store team confirms payment after you pay.</small>
             </span>
           </label>
-          {capabilities?.cardPayments &&
-            (pricing?.totalCents ?? items.reduce((sum, item) => sum + item.priceCents, 0)) > 0 && (
-              <label className={method === "CARD" ? "selected" : ""}>
-                <input
-                  type="radio"
-                  name="method"
-                  value="CARD"
-                  checked={method === "CARD"}
-                  onChange={() => setMethod("CARD")}
-                />
-                <CreditCard size={18} />
-                <span>
-                  <strong>Pay securely by card</strong>
-                  <small>Continue to our payment provider after placing the order.</small>
-                </span>
-              </label>
-            )}
+          {capabilities?.cardPayments && total > 0 && (
+            <label className={method === "CARD" ? "selected" : ""}>
+              <input
+                type="radio"
+                name="method"
+                value="CARD"
+                checked={method === "CARD"}
+                onChange={() => setMethod("CARD")}
+              />
+              <CreditCard size={18} />
+              <span>
+                <strong>Pay securely by card</strong>
+                <small>Continue to our payment provider after placing the order.</small>
+              </span>
+            </label>
+          )}
           {capabilities?.developmentPayments && (
             <label className={method === "DEVELOPMENT" ? "selected" : ""}>
               <input
@@ -894,13 +986,10 @@ function Checkout({
         </fieldset>
         <div className="order-total">
           <span>Total payable</span>
-          <strong>
-            {money(pricing?.totalCents ?? items.reduce((sum, unit) => sum + unit.priceCents, 0))}
-          </strong>
+          <strong>{money(total)}</strong>
         </div>
         <p className="form-hint">
-          Availability and prices are checked again when you place this order. Your items stay
-          protected while payment is pending.
+          We check the total and your holds again before creating the order.
         </p>
         {error && <ErrorState error={error} />}
         <Button
@@ -929,12 +1018,19 @@ function LiveOrder({ id }: { id: string }) {
     setBusy(true);
     setError("");
     try {
-      await write(`/orders/${id}/development-payment`, { outcome }, "POST", crypto.randomUUID());
+      const result = await write<Order>(
+        `/orders/${id}/development-payment`,
+        { outcome },
+        "POST",
+        crypto.randomUUID(),
+      );
       order.reload();
       notify(
-        outcome === "SUCCEEDED"
+        result.status === "COMPLETED"
           ? "Development payment completed. No real money was charged."
-          : "Payment failure simulated. No charge was made.",
+          : result.status === "PAYMENT_FAILED"
+            ? "Payment failure simulated. No charge was made."
+            : "Review the latest order status. No real money was charged.",
       );
     } catch (e) {
       setError(message(e));
@@ -950,7 +1046,7 @@ function LiveOrder({ id }: { id: string }) {
     <>
       <OrderDetails order={order.data} onChange={order.reload} customer />
       {error && <ErrorState error={error} />}{" "}
-      {order.data.paymentMethod === "CARD" && order.data.status === "PAYMENT_PENDING" && (
+      {order.data.paymentMethod === "CARD" && liveHold(order.data) && (
         <div className="dev-payment">
           <p>Continue to the secure payment provider to complete your order.</p>
           <Button
@@ -990,7 +1086,7 @@ function LiveOrder({ id }: { id: string }) {
           </Button>
         </div>
       )}
-      {order.data.paymentMethod === "DEVELOPMENT" && order.data.status === "PAYMENT_PENDING" && (
+      {order.data.paymentMethod === "DEVELOPMENT" && liveHold(order.data) && (
         <div className="dev-payment">
           <strong>Development simulator. No real charge.</strong>
           <p>Choose a result to exercise the payment flow.</p>

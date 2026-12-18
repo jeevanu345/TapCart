@@ -1,0 +1,17 @@
+
+> tapcart@1.0.0 research:contention
+> TAPCART_CONTENTION=full vitest run research/contention.test.ts --reporter=verbose
+
+
+ RUN  v4.1.12 .
+
+ ✓ |0| research/contention.test.ts > reservation service: 1 concurrent sessions for 100 rounds 255ms
+ ✓ |0| research/contention.test.ts > reservation service: 10 concurrent sessions for 100 rounds 398ms
+ ✓ |0| research/contention.test.ts > reservation service: 50 concurrent sessions for 100 rounds 974ms
+ ✓ |0| research/contention.test.ts > reservation service: 100 concurrent sessions for 40 rounds 1013ms
+ ✓ |0| research/contention.test.ts > reservation service: 200 concurrent sessions for 40 rounds 2151ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  16:23:10
+   Duration  4.97s (transform 37ms, setup 0ms, import 58ms, tests 4.79s, environment 0ms)

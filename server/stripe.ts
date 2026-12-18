@@ -4,7 +4,7 @@ import type { RequestHandler } from "express";
 import { z } from "zod";
 import type { Database } from "./db.js";
 import { ApiError } from "./errors.js";
-import { recordPayment } from "./protocol.js";
+import { getOrder, recordPayment } from "./protocol.js";
 import { applyStripeRefund } from "./refunds.js";
 import { logger } from "./logger.js";
 
@@ -68,7 +68,6 @@ function parseSession(value: unknown): VerifiedSession {
   return parsed.data;
 }
 
-/** A real signed webhook or authenticated Stripe retrieval is required before calling this. */
 async function applySession(
   db: Database,
   value: unknown,
@@ -91,7 +90,6 @@ async function applySession(
       "PAYMENT_MISMATCH",
     );
   await db.transaction(async (client) => {
-    // Lock order before provider attempt and inventory, matching protocol lock order.
     const order = (
       await client.query("SELECT * FROM customer_order WHERE id=$1 FOR UPDATE", [
         session.metadata.orderId,
@@ -166,19 +164,24 @@ export async function createStripePayment(
     if (existing) return existing;
     if (order.status !== "PAYMENT_PENDING")
       throw new ApiError(409, "This order no longer accepts a new payment.");
-    const units = (
-      await connection.query<{ name: string; price_cents: number; protected: boolean }>(
-        `SELECT i.name,i.price_cents,(u.status='RESERVED' AND u.checkout_order_id=i.order_id AND u.reservation_id=i.reservation_id AND u.version=i.protected_version AND u.checkout_protected_until>now()) AS protected FROM order_unit i JOIN inventory_unit u ON u.id=i.unit_id WHERE i.order_id=$1 ORDER BY i.unit_id`,
-        [orderId],
-      )
-    ).rows;
+    const snapshot = await getOrder(connection, orderId);
+    const units = snapshot.items;
     if (
-      !units.length ||
-      units.some((unit) => !unit.protected) ||
-      units.reduce((sum, unit) => sum + unit.price_cents, 0) !== order.total_cents ||
+      !snapshot.checkoutProtectedUntil ||
+      units.reduce((sum, unit) => sum + unit.priceCents, 0) !== order.total_cents ||
       order.total_cents <= 0
     )
       throw new ApiError(409, "The order has no live protected inventory or valid payable total.");
+    const now = Math.floor(Date.now() / 1000);
+    const expiresAt = Math.min(
+      now + 35 * 60,
+      Math.floor(Date.parse(snapshot.checkoutProtectedUntil) / 1000) - 60,
+    );
+    if (expiresAt < now + 31 * 60)
+      throw new ApiError(
+        409,
+        "Too little time remains to start card payment. Let this hold expire before checking out again.",
+      );
     const attemptId = randomUUID();
     const metadata = { application: "tapcart", orderId, attemptId };
     const request: Stripe.Checkout.SessionCreateParams = {
@@ -189,12 +192,12 @@ export async function createStripePayment(
       payment_intent_data: { metadata },
       success_url: `${origin}/customer?order=${orderId}`,
       cancel_url: `${origin}/customer?order=${orderId}`,
-      expires_at: Math.floor(Date.now() / 1000) + 35 * 60,
+      expires_at: expiresAt,
       line_items: units.map((unit) => ({
         quantity: 1,
         price_data: {
           currency: "inr",
-          unit_amount: unit.price_cents,
+          unit_amount: unit.priceCents,
           product_data: { name: unit.name },
         },
       })),
@@ -211,7 +214,6 @@ export async function createStripePayment(
     if (attempt.stripe_session_id)
       session = await client.checkout.sessions.retrieve(attempt.stripe_session_id);
     else {
-      // Never risk a new object once the provider's 24-hour idempotency retention may lapse.
       if (Date.now() - new Date(attempt.created_at).getTime() >= 23 * 3600000)
         throw new ApiError(
           409,
@@ -279,6 +281,16 @@ export async function createStripePayment(
       url: null,
       status: verified.payment_status === "paid" ? "PAID" : "EXPIRED",
     };
+  const current = await getOrder(db, orderId);
+  if (
+    !current.checkoutProtectedUntil ||
+    !attempt.request_body.expires_at ||
+    attempt.request_body.expires_at * 1000 >= Date.parse(current.checkoutProtectedUntil)
+  )
+    throw new ApiError(
+      409,
+      "This payment link is no longer protected. Check the order status before paying.",
+    );
   const url = new URL(session.url ?? "");
   if (url.protocol !== "https:" || url.hostname !== "checkout.stripe.com")
     throw new ApiError(502, "The card provider returned an invalid hosted payment URL.");
@@ -337,7 +349,6 @@ export function createStripeWebhook(
   };
 }
 
-/** Run from the worker outside database transactions. Uses retrieval only, never creates a charge. */
 export async function reconcileStripePayments(db: Database, dependencies: StripeDependencies = {}) {
   if (!dependencies.client && !process.env.STRIPE_SECRET_KEY) return;
   const { client, live } = configuration(dependencies);
@@ -364,7 +375,6 @@ export async function reconcileStripePayments(db: Database, dependencies: Stripe
           attempt.order_id,
         ]);
     } catch (error) {
-      // One unavailable provider attempt must not starve unrelated orders. Do not log secrets/provider bodies.
       await db.query("UPDATE stripe_payment_attempt SET checked_at=now() WHERE order_id=$1", [
         attempt.order_id,
       ]);

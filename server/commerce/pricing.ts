@@ -27,7 +27,6 @@ export function allocateDiscount(prices: number[], discount: number): number[] {
   )
     throw new ApiError(400, "Invalid pricing amounts.");
   if (!total) return prices.map(() => 0);
-  // BigInt avoids rounding errors in price * discount. Stable largest-remainder allocation.
   const parts = prices.map((price, index) => ({
     index,
     value: Number((BigInt(price) * BigInt(discount)) / BigInt(total)),
@@ -44,7 +43,6 @@ export function allocateDiscount(prices: number[], discount: number): number[] {
   }
   return parts.map((part) => part.value);
 }
-/** Called inside the checkout transaction; coupon lock remains held until claimPricing commits. */
 export async function preparePricing(
   client: PoolClient,
   auth: Auth,

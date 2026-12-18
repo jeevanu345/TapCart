@@ -1,4 +1,3 @@
-// Plan limits are enforced by the API. Prices are display values; no subscription billing is connected.
 export type PlanId = "STARTER" | "GROWTH" | "SCALE";
 export interface Plan {
   id: PlanId;

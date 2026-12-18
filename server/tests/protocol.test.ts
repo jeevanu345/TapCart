@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { randomUUID } from "node:crypto";
 import { createDatabase, migrate } from "../db.js";
@@ -19,7 +19,6 @@ suite("PostgreSQL transactional NFC protocol", () => {
   });
   let customer: { agent: ReturnType<typeof request.agent>; csrf: string };
   let store: typeof customer;
-  let admin: typeof customer;
   let unitId: string;
   async function login(email: string) {
     const agent = request.agent(app);
@@ -54,7 +53,6 @@ suite("PostgreSQL transactional NFC protocol", () => {
     await seedDevelopment(db);
     customer = await login("shopper@tapcart.local");
     store = await login("store@tapcart.local");
-    admin = await login("admin@tapcart.local");
     unitId = (
       await db.query("SELECT id FROM inventory_unit WHERE status='AVAILABLE' ORDER BY id LIMIT 1")
     ).rows[0].id;
@@ -82,6 +80,21 @@ suite("PostgreSQL transactional NFC protocol", () => {
     expect(order.status).toBe(201);
     return { order: order.body, reservation: reservation.body };
   }
+  it("loads a complete desk queue with a bounded number of reads", async () => {
+    const { order } = await checkout();
+    const reads = vi.spyOn(db, "query");
+    try {
+      const list = await store.agent.get("/api/orders");
+      expect(list.status).toBe(200);
+      expect(list.body.length).toBeGreaterThan(10);
+      expect(list.body[0]).toEqual(order);
+      expect(
+        reads.mock.calls.filter(([sql]) => /customer_order|order_unit/.test(sql)).length,
+      ).toBeLessThanOrEqual(2);
+    } finally {
+      reads.mockRestore();
+    }
+  });
   it("only one of twenty independent concurrent shoppers owns a hot unit", async () => {
     const actors = await Promise.all(
       Array.from({ length: 20 }, () => login("shopper@tapcart.local")),
@@ -167,6 +180,156 @@ suite("PostgreSQL transactional NFC protocol", () => {
       (await db.query("SELECT version FROM inventory_unit WHERE id=$1", [unitId])).rows[0].version,
     ).toBe("2");
   });
+  it("keeps the same protected owner across a competing tap, checkout replay, expiry and duplicate settlement", async () => {
+    const second = await login("shopper@tapcart.local");
+    const reservation = (await reserve()).body;
+    const unit = { unitId, reservationId: reservation.reservationId, version: reservation.version };
+    const body = { items: [unit], method: "DESK" };
+    const key = randomUUID();
+    const order = await write(customer, "post", "/api/orders", body, key);
+    expect(order.status).toBe(201);
+    const current = (await customer.agent.get("/api/cart")).body[0];
+    expect(current.checkoutOrderId).toBe(order.body.id);
+    const currentItem = { ...unit, version: current.version };
+    const rebind = await write(customer, "post", "/api/orders", { ...body, items: [currentItem] });
+    expect(rebind.status).toBe(409);
+    await db.query(
+      "UPDATE inventory_unit SET reserved_until=now()-interval '1 second' WHERE id=$1",
+      [unitId],
+    );
+    const cash = () => write(store, "post", `/api/orders/${order.body.id}/confirm-payment`, {});
+    const [tap, retry, removed, expired, paid, again] = await Promise.all([
+      write(second, "post", "/api/reservations", { unitId, version: current.version }),
+      write(customer, "post", "/api/orders", body, key),
+      write(customer, "delete", "/api/reservations/" + unit.reservationId, {
+        version: current.version,
+      }),
+      expireReservations(db),
+      cash(),
+      cash(),
+    ]);
+    expect([tap.status, retry.status, removed.status, expired]).toEqual([409, 200, 409, 0]);
+    expect(retry.headers["idempotency-replayed"]).toBe("true");
+    expect(retry.body.id).toBe(order.body.id);
+    for (const result of [paid, again]) expect(result.body.status).toBe("COMPLETED");
+    expect(
+      (
+        await db.query("SELECT status,version,sold_order_id FROM inventory_unit WHERE id=$1", [
+          unitId,
+        ])
+      ).rows,
+    ).toEqual([{ status: "SOLD", version: "3", sold_order_id: order.body.id }]);
+    for (const table of ["unit_sale", "payment_event", "order_unit"])
+      expect(
+        (await db.query(`SELECT 1 FROM ${table} WHERE order_id=$1`, [order.body.id])).rowCount,
+      ).toBe(1);
+    expect(
+      (
+        await db.query(
+          "SELECT 1 FROM outbox WHERE aggregate_id=$1 AND event_type='InventorySold'",
+          [order.body.id],
+        )
+      ).rowCount,
+    ).toBe(1);
+  });
+  it("rejects a stale desk confirmation without a payment event and allows a fresh checkout", async () => {
+    const { order } = await checkout();
+    expect(Date.parse(order.checkoutProtectedUntil)).toBeGreaterThan(Date.now());
+    await db.query(
+      "UPDATE inventory_unit SET checkout_protected_until=now()-interval '1 second' WHERE id=$1",
+      [unitId],
+    );
+    const current = (await customer.agent.get("/api/cart")).body[0];
+    expect(current.checkoutOrderId).toBeNull();
+    expect(
+      (await store.agent.get("/api/orders/" + order.id)).body.checkoutProtectedUntil,
+    ).toBeNull();
+    const confirm = () => write(store, "post", "/api/orders/" + order.id + "/confirm-payment", {});
+    expect((await confirm()).status).toBe(409);
+    const replacement = await write(customer, "post", "/api/orders", {
+      items: [{ unitId, reservationId: current.reservationId, version: current.version }],
+      method: "DESK",
+    });
+    expect(replacement.status).toBe(201);
+    expect((await confirm()).status).toBe(409);
+    expect(
+      (await db.query("SELECT 1 FROM payment_event WHERE order_id=$1", [order.id])).rowCount,
+    ).toBe(0);
+    expect((await customer.agent.get("/api/cart")).body[0].checkoutOrderId).toBe(
+      replacement.body.id,
+    );
+  });
+  it("requires every desk unit to match the original version and owner", async () => {
+    const ids = (
+      await db.query("SELECT id FROM inventory_unit WHERE status='AVAILABLE' ORDER BY id LIMIT 2")
+    ).rows;
+    const items = await Promise.all(
+      ids.map(async ({ id }) => {
+        const r = await reserve(customer, id);
+        return { unitId: id, version: r.body.version, reservationId: r.body.reservationId };
+      }),
+    );
+    const order = (await write(customer, "post", "/api/orders", { items, method: "DESK" })).body;
+    await db.query("UPDATE inventory_unit SET version=version+1 WHERE id=$1", [ids[1].id]);
+    expect(
+      (await write(store, "post", "/api/orders/" + order.id + "/confirm-payment", {})).status,
+    ).toBe(409);
+    expect((await db.query("SELECT 1 FROM unit_sale WHERE order_id=$1", [order.id])).rowCount).toBe(
+      0,
+    );
+    expect(
+      (await db.query("SELECT 1 FROM payment_event WHERE order_id=$1", [order.id])).rowCount,
+    ).toBe(0);
+  });
+  it("rejects offsetting changes to individual prices even when the total matches", async () => {
+    const ids = (
+      await db.query(
+        "SELECT DISTINCT ON (product_id) id FROM inventory_unit WHERE status='AVAILABLE' ORDER BY product_id,id LIMIT 2",
+      )
+    ).rows;
+    const units = await Promise.all(ids.map(async ({ id }) => (await reserve(customer, id)).body));
+    await db.query(
+      "UPDATE product SET price_cents=price_cents+CASE WHEN id=$1 THEN 10 ELSE -10 END WHERE id IN ($1,$2)",
+      units.map((u) => u.productId),
+    );
+    const response = await write(customer, "post", "/api/orders", {
+      method: "DESK",
+      expectedTotalCents: units[0].priceCents + units[1].priceCents,
+      items: units.map((u) => ({
+        unitId: u.id,
+        reservationId: u.reservationId,
+        version: u.version,
+        expectedPriceCents: u.priceCents,
+      })),
+    });
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe("PRICE_CHANGED");
+    expect((await customer.agent.get("/api/cart")).body).toMatchObject([
+      { checkoutOrderId: null },
+      { checkoutOrderId: null },
+    ]);
+  });
+  it("requires renewed consent when a price changes after customer review", async () => {
+    const item = (await reserve()).body;
+    const body = {
+      method: "DESK",
+      expectedTotalCents: item.priceCents,
+      items: [{ unitId, reservationId: item.reservationId, version: item.version }],
+    };
+    await db.query("UPDATE product SET price_cents=price_cents+10 WHERE id=$1", [item.productId]);
+    const result = await write(customer, "post", "/api/orders", body);
+    expect(result.status).toBe(409);
+    expect(result.body.code).toBe("PRICE_CHANGED");
+    expect((await customer.agent.get("/api/cart")).body[0].checkoutOrderId).toBeNull();
+    expect(
+      (
+        await write(customer, "post", "/api/orders", {
+          ...body,
+          expectedTotalCents: item.priceCents + 10,
+        })
+      ).status,
+    ).toBe(201);
+  });
   it("cash confirmation is owner authorized, sold once per epoch, and return starts a new epoch", async () => {
     const { order } = await checkout();
     expect(
@@ -235,6 +398,7 @@ suite("PostgreSQL transactional NFC protocol", () => {
     expect(
       (await customer.agent.post("/api/reservations").send({ unitId, version: 0 })).status,
     ).toBe(403);
+    const admin = await login("admin@tapcart.local");
     const pending = await admin.agent.get("/api/stores");
     const storeId = pending.body.find((s: { status: string }) => s.status === "PENDING")?.id;
     expect(storeId).toBeTruthy();
@@ -344,6 +508,7 @@ suite("PostgreSQL transactional NFC protocol", () => {
       });
     expect(registration.status).toBe(201);
     const other = { agent, csrf: registration.body.csrfToken };
+    const admin = await login("admin@tapcart.local");
     await write(admin, "post", `/api/stores/${registration.body.user.storeId}/approval`, {
       approved: true,
     });
@@ -530,6 +695,7 @@ suite("PostgreSQL transactional NFC protocol", () => {
       version: unit.version,
       reason: "Returned before store revocation",
     });
+    const admin = await login("admin@tapcart.local");
     await write(admin, "post", `/api/stores/${order.storeId}/approval`, { approved: false });
     expect((await write(store, "post", `/api/orders/${order.id}/confirm-refund`, {})).status).toBe(
       403,

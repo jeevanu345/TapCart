@@ -114,7 +114,6 @@ function useCommerceScope() {
     manage: user?.role === "ADMIN" || user?.storeRole === "OWNER" || user?.storeRole === "MANAGER",
   };
 }
-// Keeps the same idempotency key after a failed request so a network retry cannot duplicate a receipt.
 function useRequestKey() {
   const previous = useRef<{ signature: string; key: string } | null>(null);
   return (input: unknown) => {
@@ -245,7 +244,7 @@ export function Suppliers() {
         ) : suppliers.error ? (
           <ErrorState error={suppliers.error} retry={suppliers.reload} />
         ) : suppliers.data?.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -446,7 +445,7 @@ export function Purchasing() {
               </label>
             </div>
             {products.error && <ErrorState error={products.error} retry={products.reload} />}
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table>
                 <thead>
                   <tr>
@@ -569,7 +568,7 @@ export function Purchasing() {
         ) : drafts.error ? (
           <ErrorState error={drafts.error} retry={drafts.reload} />
         ) : drafts.data?.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -621,7 +620,7 @@ export function Purchasing() {
         ) : orders.error ? (
           <ErrorState error={orders.error} retry={orders.reload} />
         ) : orders.data?.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -728,7 +727,7 @@ function ReceiptEditor({
       subtitle="Each received item creates its own available unit and records its purchase cost."
     >
       <form className="form-stack" onSubmit={receive}>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>
@@ -915,7 +914,7 @@ export function Coupons() {
         ) : coupons.error ? (
           <ErrorState error={coupons.error} retry={coupons.reload} />
         ) : coupons.data?.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -1041,7 +1040,7 @@ export function Reconciliation() {
         ) : rows.error ? (
           <ErrorState error={rows.error} retry={rows.reload} />
         ) : rows.data?.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>

@@ -3,8 +3,7 @@ export interface TapProof {
   counter: string;
   mac: string;
 }
-/** Support the documented ctr mirror and the explicit counter alias. Preserve malformed
- * proof fields for server rejection rather than silently treating them as a static tag. */
+
 export function tapProof(url: URL): TapProof | undefined {
   if (!["uid", "ctr", "counter", "mac"].some((key) => url.searchParams.has(key))) return undefined;
   return {

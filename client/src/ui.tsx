@@ -16,11 +16,12 @@ import {
   LoaderCircle,
   Moon,
   Package,
+  Inbox,
   Sun,
   X,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
-/** The TapCart mark: three points joined by dotted lines. `alive` marches the dots. */
+
 export function LogoMark({ size = 22, alive = false }: { size?: number; alive?: boolean }) {
   return (
     <svg
@@ -30,10 +31,13 @@ export function LogoMark({ size = 22, alive = false }: { size?: number; alive?: 
       viewBox="0 0 32 32"
       aria-hidden="true"
     >
-      <path className="logo-line" d="M16 6 4.5 26h23Z" />
-      <circle cx="16" cy="6" r="3.6" />
-      <circle cx="4.5" cy="26" r="3.6" />
-      <circle cx="27.5" cy="26" r="3.6" />
+      <path
+        d="M4 12a8 8 0 0 1 0 8M10 8a14 14 0 0 1 0 16M16 5a20 20 0 0 1 0 22M23 3a27 27 0 0 1 0 26"
+        fill="none"
+        stroke="#f05a24"
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -94,7 +98,7 @@ const statusTone: Record<string, string> = {
   denied: "alert",
   out_of_stock: "alert",
 };
-/** Monochrome status: the dot's shape and the pill's fill carry meaning, never hue. */
+
 export function Status({ value }: { value: string }) {
   const key = value.toLowerCase();
   return (
@@ -162,7 +166,7 @@ export function Empty({
 }) {
   return (
     <div className="empty">
-      <LogoMark size={26} />
+      <Inbox size={26} strokeWidth={1.6} />
       <h3>{title}</h3>
       {detail && <p>{detail}</p>}
       {children}
@@ -284,7 +288,7 @@ export function ArrowLink({ children }: { children: ReactNode }) {
     </span>
   );
 }
-/** Counts up once when a figure first appears. Reduced motion shows the final value. */
+
 export function CountUp({
   value,
   format,
@@ -314,7 +318,6 @@ export function CountUp({
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [value]);
-  // Whole rupees while moving, so paise never flicker; the final frame is the exact value.
   const rounded = shown === value ? value : Math.round(shown / step) * step;
   return <>{format ? format(rounded) : rounded.toLocaleString("en-IN")}</>;
 }
@@ -332,7 +335,7 @@ export function ThemeToggle() {
         try {
           localStorage.setItem("tapcart.theme", next);
         } catch {
-          // Private windows may block storage; the theme still applies for this page.
+          return;
         }
       };
       const doc = document as Document & {
@@ -367,7 +370,7 @@ export function ThemeToggle() {
     </button>
   );
 }
-/** Closes on outside press or Escape. */
+
 export function usePopover() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);

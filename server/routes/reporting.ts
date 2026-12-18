@@ -4,7 +4,7 @@ import type { Request } from "express";
 import { z } from "zod";
 import { json } from "../db.js";
 import { roles } from "../auth.js";
-import { getOrder } from "../protocol.js";
+import { getOrders } from "../protocol.js";
 import { productSelect, storeScope } from "./shared.js";
 export function registerReportingRoutes(app: Express, db: Database) {
   async function analytics(req: Request) {
@@ -104,7 +104,10 @@ export function registerReportingRoutes(app: Express, db: Database) {
     ]);
     res.json({
       metrics: json(metrics.rows[0]),
-      recentOrders: await Promise.all(orderIds.rows.map((row) => getOrder(db, row.id))),
+      recentOrders: await getOrders(
+        db,
+        orderIds.rows.map((row) => row.id),
+      ),
       lowStock: json(lowStock.rows),
       dailySales: charts.dailySales,
     });

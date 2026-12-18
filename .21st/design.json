@@ -15,38 +15,100 @@
     "components": [
       "client/src/ui.tsx"
     ],
-    "assets": [],
-    "instructions": []
+    "assets": [
+      "public/overshirt.webp",
+      "public/favicon.svg"
+    ],
+    "instructions": [
+      "DESIGN.md",
+      "PRODUCT.md"
+    ]
   },
   "design": {
     "colorMode": "light",
     "colors": {
-      "--canvas": {
-        "value": "#f7f8f4",
+      "--bg": {
+        "value": "#f7f7f5",
         "source": "client/src/styles.css"
       },
       "--surface": {
         "value": "#fff",
         "source": "client/src/styles.css"
       },
+      "--surface-2": {
+        "value": "#f3f3ef",
+        "source": "client/src/styles.css"
+      },
+      "--surface-3": {
+        "value": "#eaeae6",
+        "source": "client/src/styles.css"
+      },
+      "--line": {
+        "value": "#e4e4de",
+        "source": "client/src/styles.css"
+      },
+      "--line-strong": {
+        "value": "#cccdc6",
+        "source": "client/src/styles.css"
+      },
       "--ink": {
-        "value": "#28372d",
+        "value": "#1a1d1a",
         "source": "client/src/styles.css"
       },
-      "--muted": {
-        "value": "#68725e",
+      "--ink-2": {
+        "value": "#464a46",
         "source": "client/src/styles.css"
       },
-      "--green": {
-        "value": "#285340",
+      "--ink-3": {
+        "value": "#626660",
         "source": "client/src/styles.css"
       },
-      "--green-soft": {
-        "value": "#edf3eb",
+      "--inv": {
+        "value": "#20221f",
         "source": "client/src/styles.css"
       },
-      "--border": {
-        "value": "#e7e9e1",
+      "--inv-ink": {
+        "value": "#fff",
+        "source": "client/src/styles.css"
+      },
+      "--inv-hover": {
+        "value": "#393b37",
+        "source": "client/src/styles.css"
+      },
+      "--accent": {
+        "value": "#ea541c",
+        "source": "client/src/styles.css"
+      },
+      "--brand": {
+        "value": "#ab360b",
+        "source": "client/src/styles.css"
+      },
+      "--tint": {
+        "value": "#ffede3",
+        "source": "client/src/styles.css"
+      },
+      "--success": {
+        "value": "#126743",
+        "source": "client/src/styles.css"
+      },
+      "--warn": {
+        "value": "#8b5203",
+        "source": "client/src/styles.css"
+      },
+      "--danger": {
+        "value": "#b3232c",
+        "source": "client/src/styles.css"
+      },
+      "--s1": {
+        "value": "#329971",
+        "source": "client/src/styles.css"
+      },
+      "--s2": {
+        "value": "#f3b453",
+        "source": "client/src/styles.css"
+      },
+      "--s3": {
+        "value": "#8a91a4",
         "source": "client/src/styles.css"
       }
     },
@@ -77,7 +139,9 @@
       "External font dependencies"
     ]
   },
-  "decisions": [],
+  "decisions": [
+    "Use a warm shop window with a tagged jacket, then a task-based workspace with semantic status colors."
+  ],
   "evidence": [
     {
       "fact": "project.stack:react",
@@ -87,6 +151,5 @@
       "fact": "project.stack:vite",
       "source": "package.json"
     }
-  ],
-  "generatedAt": "2026-11-03T21:06:50.906Z"
+  ]
 }

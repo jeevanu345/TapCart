@@ -10,7 +10,6 @@ export function securityKey(production = process.env.NODE_ENV === "production") 
     return Buffer.from(configured, "hex");
   }
   if (production) throw new Error("SECURITY_ENCRYPTION_KEY is required in production.");
-  // Local-only fallback allows captured development mail to survive process restarts.
   return createHash("sha256").update("tapcart-local-development-only-encryption-key").digest();
 }
 export function encryptSecret(value: string) {

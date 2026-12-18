@@ -48,7 +48,6 @@ function predict(history: DailySale[], horizon: number, method: ForecastMethod):
   for (let i = 1; i <= horizon; i++) {
     const weekday = new Date(start.getTime() + i * 86400000).getUTCDay();
     const matches = last.filter((d) => new Date(d.date + "T00:00:00Z").getUTCDay() === weekday);
-    // Shrink weekday effects when only a few weeks are available.
     total +=
       (mean(matches.map((d) => d.quantity)) * matches.length + base * 2) / (matches.length + 2);
   }
@@ -88,7 +87,6 @@ export function forecast(input: ForecastInput) {
   const selected = ranked[0] ?? scores[0];
   const expected = predict(history, horizon, selected.method);
   const residuals = [...selected.residuals].sort((a, b) => a - b);
-  // Empirical historical error buffer scaled to planning horizon; not a calibrated confidence interval.
   const historicalBuffer = residuals.length
     ? Math.max(0, residuals[Math.min(residuals.length - 1, Math.floor(residuals.length * 0.9))]) *
       Math.sqrt(horizon / validationHorizon)
